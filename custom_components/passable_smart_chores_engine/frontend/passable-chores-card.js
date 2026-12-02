@@ -6,7 +6,7 @@
  * Version 1.0.2 - Unlock Rule Edit Fix, Immediate Rule Eval & Command Center Guides
  */
 
-const CARD_VERSION = "1.2.0";
+const CARD_VERSION = "1.2.1";
 const ENGINE_DOMAIN = "passable_smart_chores_engine";
 
 const LitElement = Object.getPrototypeOf(
@@ -2096,6 +2096,7 @@ class PassableChoresCard extends LitElement {
                     this._modalTab = t.id;
                   }}
                 >
+                  <ha-ripple></ha-ripple>
                   <ha-icon icon="${t.icon}"></ha-icon>
                   <span>${t.label}</span>
                 </button>
@@ -3470,6 +3471,7 @@ class PassableChoresCard extends LitElement {
                         class="popup-tab ${this._modalTab === t.id ? "active-tab" : ""}"
                         @click=${() => (this._modalTab = t.id)}
                       >
+                        <ha-ripple></ha-ripple>
                         <ha-icon icon="${t.icon}"></ha-icon>
                         <span>${t.label}</span>
                       </button>
@@ -4297,31 +4299,80 @@ class PassableChoresCard extends LitElement {
       .popup-tabs {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        background: var(--m3-surface);
-        padding: 4px;
-        border-radius: var(--m3-radius-lg);
-        gap: 4px;
+        background: transparent;
+        padding: 0;
+        gap: 2px;
+        width: 100%;
+        box-sizing: border-box;
       }
       .popup-tab {
+        position: relative;
+        overflow: hidden;
+        min-width: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 3px;
         padding: 8px 4px;
-        border-radius: var(--m3-radius-md);
-        background: transparent;
-        border: none;
-        font-family: inherit;
+        min-height: 40px;
+        border-radius: 8px;
+        background: var(--m3-surface-highest);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 45%, transparent);
         color: var(--m3-on-surface-variant);
-        font-size: 11.5px;
+        font-family: inherit;
+        font-size: 0.72rem;
+        line-height: 1.15;
         font-weight: 600;
+        text-align: center;
         cursor: pointer;
-        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-default), color var(--m3-effects-fast);
+        user-select: none;
+        box-sizing: border-box;
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), color var(--m3-effects-fast), border-color var(--m3-effects-fast);
       }
-      .popup-tab:active { border-radius: var(--m3-radius-sm); transform: scale(0.96); }
-      .popup-tab ha-icon { --mdc-icon-size: 16px; }
-      .popup-tab.active-tab { background: var(--m3-primary); color: var(--m3-on-primary); font-weight: 700; }
+      .popup-tab:first-child {
+        border-start-start-radius: var(--m3-radius-full);
+        border-end-start-radius: var(--m3-radius-full);
+      }
+      .popup-tab:last-child {
+        border-start-end-radius: var(--m3-radius-full);
+        border-end-end-radius: var(--m3-radius-full);
+      }
+      .popup-tab:hover {
+        color: var(--m3-on-surface);
+        background: var(--m3-state-hover);
+      }
+      .popup-tab:active {
+        border-radius: 10px;
+        transform: scale(0.96);
+      }
+      .popup-tab ha-icon {
+        --mdc-icon-size: 16px;
+        flex-shrink: 0;
+      }
+      .popup-tab.active-tab {
+        border-radius: var(--m3-radius-full);
+        background: var(--m3-secondary-container);
+        color: var(--m3-on-secondary-container);
+        border-color: color-mix(in srgb, var(--m3-primary) 40%, transparent);
+        font-weight: 700;
+        box-shadow: var(--md-sys-elevation-level1, 0 2px 6px rgba(0, 0, 0, 0.14));
+      }
+      .popup-tab.active-tab ha-icon {
+        color: var(--m3-on-secondary-container);
+      }
+      @media (max-width: 460px) {
+        .popup-tabs {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        .popup-tab {
+          padding: 7px 3px;
+          font-size: 0.68rem;
+        }
+        .popup-tab ha-icon {
+          --mdc-icon-size: 15px;
+        }
+      }
       .modal-scroll-area { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; max-height: 62vh; padding-right: 2px; }
       .modal-tab-body { display: flex; flex-direction: column; gap: 10px; }
 
