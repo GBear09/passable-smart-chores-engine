@@ -6,7 +6,7 @@
  * Version 1.0.2 - Unlock Rule Edit Fix, Immediate Rule Eval & Command Center Guides
  */
 
-const CARD_VERSION = "1.1.0";
+const CARD_VERSION = "1.2.0";
 const ENGINE_DOMAIN = "passable_smart_chores_engine";
 
 const LitElement = Object.getPrototypeOf(
@@ -2728,12 +2728,12 @@ class PassableChoresCard extends LitElement {
             type="button"
             class="seg-tab ${this._unlocksSubTab === "unlocks" ? "active sky" : ""}"
             @click=${() => (this._unlocksSubTab = "unlocks")}
-          >Screen Unlocks (${rules.length})</button>
+          ><ha-ripple></ha-ripple>Screen Unlocks (${rules.length})</button>
           <button
             type="button"
             class="seg-tab ${this._unlocksSubTab === "rewards" ? "active sky" : ""}"
             @click=${() => (this._unlocksSubTab = "rewards")}
-          >Rewards Shop (${rewards.length})</button>
+          ><ha-ripple></ha-ripple>Rewards Shop (${rewards.length})</button>
         </div>
 
         ${this._unlocksSubTab === "unlocks"
@@ -3136,8 +3136,8 @@ class PassableChoresCard extends LitElement {
     return html`
       <div class="modal-tab-body">
         <div class="segmented-tabs two-up">
-          <button type="button" class="seg-tab ${this._setupSubTab === "settings" ? "active sky" : ""}" @click=${() => (this._setupSubTab = "settings")}>Settings & PIN</button>
-          <button type="button" class="seg-tab ${this._setupSubTab === "activity" ? "active sky" : ""}" @click=${() => (this._setupSubTab = "activity")}>Activity Log (${activity.length})</button>
+          <button type="button" class="seg-tab ${this._setupSubTab === "settings" ? "active sky" : ""}" @click=${() => (this._setupSubTab = "settings")}><ha-ripple></ha-ripple>Settings & PIN</button>
+          <button type="button" class="seg-tab ${this._setupSubTab === "activity" ? "active sky" : ""}" @click=${() => (this._setupSubTab = "activity")}><ha-ripple></ha-ripple>Activity Log (${activity.length})</button>
         </div>
 
         ${this._setupSubTab === "activity"
@@ -3796,8 +3796,9 @@ class PassableChoresCard extends LitElement {
       }
       .kid-badge.clickable { cursor: pointer; }
       .kid-badge.clickable:active { border-radius: var(--m3-radius-sm); transform: scale(0.94); }
-      .kid-progress-track { width: 100%; height: 5px; border-radius: var(--m3-radius-full); background: var(--m3-surface-highest); overflow: hidden; }
-      .kid-progress-fill { height: 100%; border-radius: var(--m3-radius-full); transition: width var(--m3-effects-default); }
+      .kid-progress-track { position: relative; width: 100%; height: 6px; border-radius: var(--m3-radius-full); background: var(--md-sys-color-secondary-container, var(--m3-surface-highest)); overflow: visible; }
+      .kid-progress-track::after { content: ""; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 4px; height: 4px; border-radius: 50%; background: var(--m3-primary); pointer-events: none; }
+      .kid-progress-fill { height: 100%; border-radius: var(--m3-radius-full); box-shadow: 4px 0 0 0 var(--m3-surface-low, var(--card-background-color, #fff)); transition: width var(--m3-effects-default); }
 
       /* CHORE TILES */
       .kid-chore-list { display: flex; flex-direction: column; gap: 6px; }
@@ -4025,8 +4026,10 @@ class PassableChoresCard extends LitElement {
       .kid-selector-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
       .selector-label { font-size: 11.5px; font-weight: 700; color: var(--m3-on-surface-variant); }
       .kid-pick-pill {
-        padding: 5px 11px;
-        min-height: 30px;
+        position: relative;
+        overflow: hidden;
+        padding: 6px 12px;
+        min-height: 34px;
         border-radius: var(--m3-radius-full);
         font-family: inherit;
         font-size: 11.5px;
@@ -4040,8 +4043,10 @@ class PassableChoresCard extends LitElement {
       .kid-pick-pill:active { border-radius: var(--m3-radius-sm); transform: scale(0.95); }
       .kid-pick-pill.active { background: var(--kid-accent, var(--m3-primary)); border-color: var(--kid-accent, var(--m3-primary)); color: #ffffff; }
       .quick-chip {
+        position: relative;
+        overflow: hidden;
         padding: 6px 12px;
-        min-height: 32px;
+        min-height: 34px;
         border-radius: var(--m3-radius-full);
         font-family: inherit;
         font-size: 12px;
@@ -4100,19 +4105,21 @@ class PassableChoresCard extends LitElement {
         cursor: pointer;
       }
 
-      /* TOAST, MODALS & M3 BASIC CONFIRM DIALOG */
+      /* TOAST (M3 SNACKBAR), MODALS & M3 BASIC CONFIRM DIALOG */
       .card-toast {
         position: fixed;
-        bottom: 18px;
-        right: 18px;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
         z-index: 10003;
-        padding: 8px 14px;
-        border-radius: var(--m3-radius-md);
-        background: var(--m3-surface-highest);
-        border: 1px solid var(--m3-primary);
-        color: var(--m3-on-surface);
-        font-size: 12.5px;
-        font-weight: 600;
+        padding: 10px 16px;
+        border-radius: 4px;
+        background: var(--md-sys-color-inverse-surface, #303030);
+        color: var(--md-sys-color-inverse-on-surface, #f5f5f5);
+        font-size: 13px;
+        font-weight: 500;
+        max-width: calc(100vw - 32px);
+        box-sizing: border-box;
         box-shadow: var(--md-sys-elevation-level3, 0 8px 24px rgba(0, 0, 0, 0.35));
         pointer-events: none;
       }
@@ -4381,19 +4388,31 @@ class PassableChoresCard extends LitElement {
       .field-label { font-size: 11.5px; font-weight: 700; color: var(--m3-on-surface-variant); }
       .field-input, .compact-select {
         width: 100%;
+        min-height: 40px;
         box-sizing: border-box;
-        padding: 8px 10px;
-        border-radius: var(--m3-radius-sm);
-        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 70%, transparent);
-        background: var(--m3-surface-highest);
+        padding: 8px 12px;
+        border-radius: 4px;
+        border: 1px solid var(--md-sys-color-outline, var(--m3-outline-variant, #79747e));
+        background: transparent;
         color: var(--m3-on-surface);
         font-family: inherit;
         font-size: 13px;
+        transition: border-color var(--m3-effects-fast), border-width var(--m3-effects-fast);
       }
-      .compact-select { width: auto; padding: 5px 10px; font-size: 12px; font-weight: 600; border-radius: var(--m3-radius-sm); }
+      .field-input:focus, .compact-select:focus,
+      .field-input:focus-visible, .compact-select:focus-visible {
+        outline: none;
+        border-color: var(--m3-primary);
+        border-width: 2px;
+        padding: 7px 11px;
+      }
+      .compact-select { width: auto; min-height: 36px; padding: 6px 12px; font-size: 12px; font-weight: 600; border-radius: 4px; }
+      .compact-select:focus, .compact-select:focus-visible { padding: 5px 11px; }
       .mini-primary-btn {
-        padding: 6px 12px;
-        min-height: 32px;
+        position: relative;
+        overflow: hidden;
+        padding: 6px 14px;
+        min-height: 36px;
         border-radius: var(--m3-radius-full);
         border: none;
         background: var(--m3-primary);
@@ -4523,54 +4542,84 @@ class PassableChoresCard extends LitElement {
       .switch-title { font-size: 13px; font-weight: 700; color: var(--m3-on-surface); }
       .switch-sub { font-size: 11.5px; color: var(--m3-on-surface-variant); }
       .m3-switch {
-        width: 44px;
-        height: 26px;
+        width: 52px;
+        height: 32px;
         border-radius: var(--m3-radius-full);
-        border: none;
+        border: 2px solid var(--md-sys-color-outline, var(--m3-outline-variant, #79747e));
         background: var(--m3-surface-highest);
         position: relative;
         cursor: pointer;
         padding: 0;
+        box-sizing: border-box;
         flex-shrink: 0;
-        transition: background var(--m3-effects-fast), transform var(--m3-spatial-fast);
+        transition: background var(--m3-effects-fast), border-color var(--m3-effects-fast);
       }
-      .m3-switch:active { transform: scale(0.95); }
-      .m3-switch.on { background: var(--m3-primary); }
+      .m3-switch.on { background: var(--m3-primary); border-color: var(--m3-primary); }
       .m3-knob {
         position: absolute;
         top: 50%;
-        left: 3px;
-        width: 20px;
-        height: 20px;
+        left: 6px;
+        width: 16px;
+        height: 16px;
         border-radius: var(--m3-radius-full);
-        background: #ffffff;
+        background: var(--md-sys-color-outline, var(--m3-outline-variant, #79747e));
         transform: translateY(-50%);
-        transition: left var(--m3-spatial-fast);
+        transition: transform var(--m3-spatial-fast), width var(--m3-spatial-fast), height var(--m3-spatial-fast), background var(--m3-effects-fast);
       }
-      .m3-switch.on .m3-knob { left: calc(100% - 23px); }
+      .m3-switch:active .m3-knob { width: 28px; height: 28px; left: 0; }
+      .m3-switch.on .m3-knob {
+        width: 24px;
+        height: 24px;
+        background: var(--m3-on-primary, #ffffff);
+        transform: translate(18px, -50%);
+      }
+      .m3-switch.on:active .m3-knob {
+        width: 28px;
+        height: 28px;
+        left: 6px;
+        transform: translate(16px, -50%);
+      }
       .segmented-tabs {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 4px;
-        padding: 4px;
-        border-radius: var(--m3-radius-md);
-        background: var(--m3-surface);
+        display: flex;
+        gap: 2px;
+        padding: 0;
+        border-radius: 0;
+        background: transparent;
+        width: 100%;
       }
       .seg-tab {
-        padding: 7px 8px;
-        min-height: 34px;
-        border-radius: var(--m3-radius-sm);
+        position: relative;
+        overflow: hidden;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 10px;
+        min-height: 40px;
+        border-radius: 8px;
         border: none;
-        background: transparent;
+        background: var(--m3-surface-high);
         color: var(--m3-on-surface-variant);
         font-family: inherit;
         font-size: 12px;
         font-weight: 700;
         cursor: pointer;
-        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast);
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), color var(--m3-effects-fast);
+      }
+      .seg-tab:first-child {
+        border-top-left-radius: var(--m3-radius-full);
+        border-bottom-left-radius: var(--m3-radius-full);
+      }
+      .seg-tab:last-child {
+        border-top-right-radius: var(--m3-radius-full);
+        border-bottom-right-radius: var(--m3-radius-full);
       }
       .seg-tab:active { transform: scale(0.96); }
-      .seg-tab.active.sky { background: var(--m3-primary); color: var(--m3-on-primary); }
+      .seg-tab.active.sky {
+        border-radius: var(--m3-radius-full);
+        background: var(--m3-primary);
+        color: var(--m3-on-primary);
+      }
 
       /* PIN KEYPAD */
       .pin-dots-row { display: flex; justify-content: center; gap: 10px; padding: 10px 0 4px; }
