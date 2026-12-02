@@ -2,6 +2,14 @@
 
 All notable changes to **Passable Smart Chores Engine** will be documented in this file.
 
+## [1.1.0] - 2026-12-01
+
+### ✨ Material 3 Expressive (M3E) Design Overhaul
+- **M3E Token & Surface Hierarchy**: Added full Material 3 Expressive `--m3-*` design tokens (`--m3-surface-low` through `--m3-surface-highest`, accent roles, harmonized semantic tones via `color-mix()`, shape scale, expressive spring motion curves, state layers, and focus rings), updating `ha-card` to `--m3-radius-card` and `--m3-surface-low`.
+- **Custom M3 Basic Confirmation Dialog**: Replaced both `window.confirm()` calls (`_deleteKid` and `_deleteChore`) with an in-Shadow-DOM M3 Basic Confirmation Dialog (`28px` radius, `--m3-surface-high`, pill Cancel text button + filled error Confirm button, `Escape` key and scrim dismissal).
+- **Leading-Left Dialog Close Button**: Moved the `40×40px` circular `.close-button` to the leading left of both the **Chores Command Center** and **Parent PIN Required** modal headers.
+- **Theme-Adaptive Surfaces & Accessibility**: Replaced `--secondary-background-color` on neutral tiles/tracks/tabs and removed `#1c1c1e`, `#1e293b`, `#fff`, and `rgba(255, 255, 255, 0.06)` fallbacks across the card and Visual Editor; added `getGridOptions()`, upgraded icon/approve touch targets (`34–40px`), `:active` corner-radius morphing, `28px 28px 0 0` mobile bottom sheet with `32×4px` drag handle, `:focus-visible` focus rings, and `@media (prefers-reduced-motion: reduce)`.
+
 ## [1.0.2] - 2026-11-25
 
 ### 🐛 Fixed
