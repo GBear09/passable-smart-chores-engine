@@ -6,7 +6,7 @@
  * Version 1.0.2 - Unlock Rule Edit Fix, Immediate Rule Eval & Command Center Guides
  */
 
-const CARD_VERSION = "1.2.1";
+const CARD_VERSION = "1.2.2";
 const ENGINE_DOMAIN = "passable_smart_chores_engine";
 
 const LitElement = Object.getPrototypeOf(
@@ -36,7 +36,7 @@ console.info(
 const MODAL_TABS = [
   { id: "chores", label: "Chores", icon: "mdi:clipboard-check-outline" },
   { id: "kids", label: "Kids & Trust", icon: "mdi:account-child-circle" },
-  { id: "unlocks", label: "Unlocks & Rewards", icon: "mdi:television-lock" },
+  { id: "unlocks", label: "Unlocks & Rewards", icon: "mdi:gift-outline" },
   { id: "setup", label: "Activity & Setup", icon: "mdi:cog-outline" },
 ];
 
