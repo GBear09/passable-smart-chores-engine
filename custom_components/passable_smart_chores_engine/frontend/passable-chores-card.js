@@ -6,7 +6,7 @@
  * Version 1.0.2 - Unlock Rule Edit Fix, Immediate Rule Eval & Command Center Guides
  */
 
-const CARD_VERSION = "1.2.2";
+const CARD_VERSION = "1.3.0";
 const ENGINE_DOMAIN = "passable_smart_chores_engine";
 
 const LitElement = Object.getPrototypeOf(
@@ -93,6 +93,7 @@ class PassableChoresCard extends LitElement {
       display_mode: "summary",
       layout: "board",
       tile_size: "large",
+      detail_mode: "expand",
       show_header: false,
       show_summary_strip: true,
       show_footer_strip: true,
@@ -225,6 +226,7 @@ class PassableChoresCard extends LitElement {
         if (this._confirmDialog) this._closeConfirmDialog();
         else if (this._pinModalOpen) this._closePinModal();
         else if (this._modalOpen) this._closeModal();
+        else if (this.config?.detail_mode === "popup" && this._drawerMode) this._closeQuickSheet();
       }
     };
   }
@@ -318,6 +320,7 @@ class PassableChoresCard extends LitElement {
       display_mode: displayMode,
       layout,
       tile_size: config.tile_size === "compact" ? "compact" : "large",
+      detail_mode: config.detail_mode === "popup" ? "popup" : "expand",
       show_header:
         config.show_header !== undefined
           ? config.show_header !== false
@@ -331,10 +334,17 @@ class PassableChoresCard extends LitElement {
       admin_users: Array.isArray(config.admin_users) ? config.admin_users : [],
       hide_admin_setup: adminVisibility === "hidden",
       ...config,
+      detail_mode: config.detail_mode === "popup" ? "popup" : "expand",
       admin_visibility: adminVisibility,
       admin_users: Array.isArray(config.admin_users) ? config.admin_users : [],
       hide_admin_setup: adminVisibility === "hidden",
     };
+    if (this.config.detail_mode === "popup") {
+      this._drawerMode = null;
+      if (!this._modalOpen && !this._pinModalOpen && !this._confirmDialog) {
+        this._unlockBackgroundScroll();
+      }
+    }
   }
 
   getCardSize() {
@@ -389,6 +399,7 @@ class PassableChoresCard extends LitElement {
     }
     if (
       (this._modalOpen && this.config?.display_mode !== "full") ||
+      (this.config?.detail_mode === "popup" && this._drawerMode) ||
       this._pinModalOpen
     ) {
       this._attachOverlayScrollGuard();
@@ -571,7 +582,7 @@ class PassableChoresCard extends LitElement {
     this._pinInput = "";
     this._pinError = null;
     this._pendingProtectedFn = null;
-    if (!this._modalOpen && !this._confirmDialog) this._unlockBackgroundScroll();
+    if (!this._modalOpen && !this._confirmDialog && !(this.config?.detail_mode === "popup" && this._drawerMode)) this._unlockBackgroundScroll();
   }
 
   _openConfirmDialog({ title, message, confirmLabel = "Delete", danger = true, onConfirm }) {
@@ -582,7 +593,7 @@ class PassableChoresCard extends LitElement {
 
   _closeConfirmDialog() {
     this._confirmDialog = null;
-    if (!this._modalOpen && !this._pinModalOpen) this._unlockBackgroundScroll();
+    if (!this._modalOpen && !this._pinModalOpen && !(this.config?.detail_mode === "popup" && this._drawerMode)) this._unlockBackgroundScroll();
   }
 
   _lockPinSession() {
@@ -1116,14 +1127,49 @@ class PassableChoresCard extends LitElement {
   _toggleDrawer(mode, ev = null) {
     if (ev) ev.stopPropagation();
     this._fireHaptic("light");
+    if (this.config?.detail_mode === "popup") {
+      if (this._drawerMode === mode) {
+        this._closeQuickSheet();
+      } else {
+        clearTimeout(this._closeQuickSheetTimer);
+        this._drawerMode = mode;
+        this._lockBackgroundScroll();
+      }
+      return;
+    }
     this._drawerMode = this._drawerMode === mode ? null : mode;
+  }
+
+  _closeQuickSheet() {
+    if (!this._drawerMode) return;
+    this._fireHaptic("light");
+    const overlay = this.shadowRoot?.querySelector(".popup-overlay.quick-sheet-overlay");
+    const content = overlay?.querySelector(".popup-content");
+    if (overlay && content) {
+      overlay.classList.add("closing");
+      content.classList.add("closing");
+      clearTimeout(this._closeQuickSheetTimer);
+      this._closeQuickSheetTimer = setTimeout(() => {
+        this._drawerMode = null;
+        if (!this._modalOpen && !this._pinModalOpen && !this._confirmDialog) {
+          this._unlockBackgroundScroll();
+        }
+      }, 150);
+    } else {
+      this._drawerMode = null;
+      if (!this._modalOpen && !this._pinModalOpen && !this._confirmDialog) {
+        this._unlockBackgroundScroll();
+      }
+    }
   }
 
   _openModal(tab = "chores", ev = null) {
     if (ev) ev.stopPropagation();
     this._fireHaptic("light");
     clearTimeout(this._closeModalTimer);
+    clearTimeout(this._closeQuickSheetTimer);
     clearTimeout(this._swipeResetTimer);
+    this._drawerMode = null;
     this._modalTab = tab;
     this._modalOpen = true;
     this._lockBackgroundScroll();
@@ -1133,18 +1179,22 @@ class PassableChoresCard extends LitElement {
   _closeModal() {
     if (!this._modalOpen) return;
     this._fireHaptic("light");
-    const overlay = this.shadowRoot?.querySelector(".popup-overlay:not(.pin-overlay)");
+    const overlay = this.shadowRoot?.querySelector(".popup-overlay:not(.pin-overlay):not(.quick-sheet-overlay)");
     const content = overlay?.querySelector(".popup-content");
     if (overlay && content) {
       overlay.classList.add("closing");
       content.classList.add("closing");
       this._closeModalTimer = setTimeout(() => {
         this._modalOpen = false;
-        if (!this._pinModalOpen && !this._confirmDialog) this._unlockBackgroundScroll();
+        if (!this._pinModalOpen && !this._confirmDialog && !(this.config?.detail_mode === "popup" && this._drawerMode)) {
+          this._unlockBackgroundScroll();
+        }
       }, 150);
     } else {
       this._modalOpen = false;
-      if (!this._pinModalOpen && !this._confirmDialog) this._unlockBackgroundScroll();
+      if (!this._pinModalOpen && !this._confirmDialog && !(this.config?.detail_mode === "popup" && this._drawerMode)) {
+        this._unlockBackgroundScroll();
+      }
     }
   }
 
@@ -1760,24 +1810,37 @@ class PassableChoresCard extends LitElement {
     `;
   }
 
-  _renderInlineDrawer(visibleKids) {
+  _renderInlineDrawer(visibleKids, inPopup = false) {
     if (!this._drawerMode) return "";
+    if (!inPopup && this.config?.detail_mode === "popup") return "";
+
+    const wrapClass = inPopup ? "chores-drawer chores-drawer-popup" : "chores-drawer";
 
     if (this._drawerMode === "approvals") {
       const pending = this._wsData?.pending_approvals || [];
       return html`
-        <div class="chores-drawer">
-          <div class="drawer-header">
-            <span class="drawer-title">Pending Approvals (${pending.length})</span>
-            <div class="drawer-actions">
-              ${pending.some((p) => p.kind === "chore")
-                ? html`<button type="button" class="drawer-manage-btn" @click=${() => this._approveAllPending()}>Approve All Chores</button>`
-                : ""}
-              <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
-                <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
-              </button>
-            </div>
-          </div>
+        <div class="${wrapClass}">
+          ${inPopup
+            ? pending.some((p) => p.kind === "chore")
+              ? html`
+                  <div class="drawer-header" style="justify-content:flex-end;">
+                    <button type="button" class="drawer-manage-btn" @click=${() => this._approveAllPending()}>Approve All Chores</button>
+                  </div>
+                `
+              : ""
+            : html`
+                <div class="drawer-header">
+                  <span class="drawer-title">Pending Approvals (${pending.length})</span>
+                  <div class="drawer-actions">
+                    ${pending.some((p) => p.kind === "chore")
+                      ? html`<button type="button" class="drawer-manage-btn" @click=${() => this._approveAllPending()}>Approve All Chores</button>`
+                      : ""}
+                    <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
+                      <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
+                    </button>
+                  </div>
+                </div>
+              `}
           <div class="drawer-list thin-scroll">
             ${pending.length === 0
               ? html`<div class="drawer-empty">Nothing waiting for approval!</div>`
@@ -1823,13 +1886,17 @@ class PassableChoresCard extends LitElement {
       const bounties = this._wsData?.bonus_chores || [];
       const kids = (this._wsData?.kids || []).filter((k) => k.enabled);
       return html`
-        <div class="chores-drawer">
-          <div class="drawer-header">
-            <span class="drawer-title">⭐ Bonus Chores Up for Grabs</span>
-            <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
-              <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
-            </button>
-          </div>
+        <div class="${wrapClass}">
+          ${inPopup
+            ? ""
+            : html`
+                <div class="drawer-header">
+                  <span class="drawer-title">⭐ Bonus Chores Up for Grabs</span>
+                  <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
+                    <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
+                  </button>
+                </div>
+              `}
           ${kids.length > 0
             ? html`
                 <div class="kid-selector-pills">
@@ -1883,13 +1950,17 @@ class PassableChoresCard extends LitElement {
       const kids = (this._wsData?.kids || []).filter((k) => k.enabled);
       const activeKid = kids.find((k) => k.kid_id === this._selectedRewardKidId) || kids[0];
       return html`
-        <div class="chores-drawer">
-          <div class="drawer-header">
-            <span class="drawer-title">🎁 Reward Shop</span>
-            <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
-              <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
-            </button>
-          </div>
+        <div class="${wrapClass}">
+          ${inPopup
+            ? ""
+            : html`
+                <div class="drawer-header">
+                  <span class="drawer-title">🎁 Reward Shop</span>
+                  <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
+                    <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
+                  </button>
+                </div>
+              `}
           ${kids.length > 0
             ? html`
                 <div class="kid-selector-pills">
@@ -1938,15 +2009,126 @@ class PassableChoresCard extends LitElement {
     const kid = visibleKids.find((k) => k.kid_id === this._drawerMode);
     if (!kid) return "";
     return html`
-      <div class="chores-drawer">
-        <div class="drawer-header">
-          <span class="drawer-title">${kid.avatar} ${kid.name}'s Chores</span>
-          <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
-            <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
-          </button>
-        </div>
+      <div class="${wrapClass}">
+        ${inPopup
+          ? ""
+          : html`
+              <div class="drawer-header">
+                <span class="drawer-title">${kid.avatar} ${kid.name}'s Chores</span>
+                <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
+                  <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
+                </button>
+              </div>
+            `}
         <div class="kid-chore-list">
           ${(kid.board || []).map((item) => this._renderChoreTile(kid, item, this.config?.tile_size !== "compact"))}
+        </div>
+      </div>
+    `;
+  }
+
+  _renderQuickSheetPopup(visibleKids) {
+    if (!this._drawerMode || this.config?.detail_mode !== "popup") return "";
+    const settings = this._wsData?.settings || {};
+    const pending = this._wsData?.pending_approvals || [];
+    const bounties = this._wsData?.bonus_chores || [];
+    const activeKid = visibleKids.find((k) => k.kid_id === this._drawerMode);
+
+    let sheetTitle = "";
+    let sheetSub = "";
+    if (this._drawerMode === "approvals") {
+      sheetTitle = `Pending Approvals (${pending.length})`;
+      sheetSub = "Review completed chores & rewards";
+    } else if (this._drawerMode === "bounties") {
+      sheetTitle = "⭐ Bonus Chores";
+      sheetSub = `${bounties.length} bonus chore${bounties.length === 1 ? "" : "s"} available`;
+    } else if (this._drawerMode === "rewards") {
+      sheetTitle = "🎁 Reward Shop";
+      sheetSub = "Redeem earned stars";
+    } else if (activeKid) {
+      const board = activeKid.board || [];
+      const doneCount = board.filter((c) => c.status === "done" || c.status === "approved").length;
+      sheetTitle = `${activeKid.avatar} ${activeKid.name}'s Chores`;
+      sheetSub = `${doneCount}/${board.length} done · ${activeKid.points ?? 0} ⭐`;
+    } else {
+      return "";
+    }
+
+    const switcherItems = [
+      ...visibleKids.map((k) => ({ id: k.kid_id, label: `${k.avatar} ${k.name}` })),
+      ...(bounties.length > 0 || this._drawerMode === "bounties"
+        ? [{ id: "bounties", label: "⭐ Bounties" }]
+        : []),
+      ...((settings.gamification_enabled !== false && settings.rewards_enabled !== false) ||
+      this._drawerMode === "rewards"
+        ? [{ id: "rewards", label: "🎁 Rewards" }]
+        : []),
+      ...(this._canApproveOnCard() || this._drawerMode === "approvals"
+        ? [{ id: "approvals", label: `⏳ Approvals${pending.length > 0 ? ` (${pending.length})` : ""}` }]
+        : []),
+    ];
+
+    return html`
+      <div class="popup-overlay quick-sheet-overlay" @click=${() => this._closeQuickSheet()}>
+        <div class="popup-content quick-sheet-content" @click=${(ev) => ev.stopPropagation()}>
+          <div class="drag-handle"></div>
+          <div class="popup-header quick-sheet-header">
+            <div class="popup-header-left">
+              <button
+                type="button"
+                class="close-button"
+                @click=${() => this._closeQuickSheet()}
+                aria-label="Close"
+                title="Close"
+              >
+                <ha-icon icon="mdi:close"></ha-icon>
+              </button>
+              <div>
+                <h3>${sheetTitle}</h3>
+                <div class="popup-header-sub">${sheetSub}</div>
+              </div>
+            </div>
+            ${this._canViewAdminControls()
+              ? html`
+                  <button
+                    type="button"
+                    class="close-button quick-sheet-manage-btn"
+                    @click=${() => {
+                      this._drawerMode = null;
+                      this._openModal("chores");
+                    }}
+                    aria-label="Manage"
+                    title="Manage"
+                  >
+                    <ha-icon icon="mdi:cog-outline"></ha-icon>
+                  </button>
+                `
+              : ""}
+          </div>
+
+          <div class="quick-sheet-switcher thin-scroll" role="tablist">
+            ${switcherItems.map(
+              (item) => html`
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected=${this._drawerMode === item.id ? "true" : "false"}
+                  class="quick-sheet-tab ${this._drawerMode === item.id ? "active-tab" : ""}"
+                  @click=${() => {
+                    this._fireHaptic("light");
+                    this._drawerMode = item.id;
+                  }}
+                >
+                  <ha-ripple></ha-ripple>
+                  <span>${item.label}</span>
+                </button>
+              `
+            )}
+          </div>
+
+          <div class="modal-scroll-area thin-scroll">
+            ${this._renderInlineDrawer(visibleKids, true)}
+          </div>
         </div>
       </div>
     `;
@@ -3504,12 +3686,15 @@ class PassableChoresCard extends LitElement {
                           ? this._renderTilesLayout(visibleKids)
                           : this._renderBoardLayout(visibleKids)}
 
-                ${this._renderInlineDrawer(visibleKids)}
+                ${c.detail_mode !== "popup" ? this._renderInlineDrawer(visibleKids) : ""}
                 ${this._renderFooterStrip(metrics)}
               </div>
             `}
 
         ${this._toastMsg ? html`<div class="card-toast">${this._toastMsg}</div>` : ""}
+        ${c.detail_mode === "popup" && this.config?.display_mode !== "full"
+          ? this._renderQuickSheetPopup(visibleKids)
+          : ""}
         ${this._renderModal()}
         ${this._renderPinModal()}
         ${this._renderConfirmDialog()}
@@ -4358,6 +4543,77 @@ class PassableChoresCard extends LitElement {
         font-weight: 700;
         box-shadow: var(--md-sys-elevation-level1, 0 2px 6px rgba(0, 0, 0, 0.14));
       }
+      .quick-sheet-header {
+        justify-content: space-between;
+      }
+      .quick-sheet-manage-btn {
+        color: var(--m3-on-surface-variant);
+      }
+      .quick-sheet-switcher {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        overflow-x: auto;
+        flex-shrink: 0;
+        padding: 2px 0;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .quick-sheet-tab {
+        position: relative;
+        overflow: hidden;
+        flex: 1 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 8px 12px;
+        min-height: 36px;
+        border-radius: 8px;
+        background: var(--m3-surface-highest);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 45%, transparent);
+        color: var(--m3-on-surface-variant);
+        font-family: inherit;
+        font-size: 0.76rem;
+        line-height: 1.15;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        user-select: none;
+        box-sizing: border-box;
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), color var(--m3-effects-fast), border-color var(--m3-effects-fast);
+      }
+      .quick-sheet-tab:first-child {
+        border-start-start-radius: var(--m3-radius-full);
+        border-end-start-radius: var(--m3-radius-full);
+      }
+      .quick-sheet-tab:last-child {
+        border-start-end-radius: var(--m3-radius-full);
+        border-end-end-radius: var(--m3-radius-full);
+      }
+      .quick-sheet-tab:hover {
+        color: var(--m3-on-surface);
+        background: var(--m3-state-hover);
+      }
+      .quick-sheet-tab:active {
+        border-radius: 10px;
+        transform: scale(0.96);
+      }
+      .quick-sheet-tab.active-tab {
+        border-radius: var(--m3-radius-full);
+        background: var(--m3-secondary-container);
+        color: var(--m3-on-secondary-container);
+        border-color: color-mix(in srgb, var(--m3-primary) 40%, transparent);
+        font-weight: 700;
+        box-shadow: var(--md-sys-elevation-level1, 0 2px 6px rgba(0, 0, 0, 0.14));
+      }
+      .chores-drawer.chores-drawer-popup {
+        margin-top: 0;
+        padding: 0;
+        border: none;
+        background: transparent;
+        box-shadow: none;
+      }
       .popup-tab.active-tab ha-icon {
         color: var(--m3-on-secondary-container);
       }
@@ -4840,6 +5096,14 @@ class PassableChoresCardEditor extends LitElement {
             <select class="custom-select" .value=${c.tile_size || "large"} @change=${(ev) => this._updateConfig({ tile_size: ev.target.value })}>
               <option value="large" ?selected=${(c.tile_size || "large") === "large"}>Large Picture / Emoji Tiles (Kid-Friendly)</option>
               <option value="compact" ?selected=${c.tile_size === "compact"}>Compact Rows</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Item Click Behavior</label>
+            <select class="custom-select" .value=${c.detail_mode || "expand"} @change=${(ev) => this._updateConfig({ detail_mode: ev.target.value })}>
+              <option value="expand" ?selected=${(c.detail_mode || "expand") === "expand"}>Expand Inline (Best for Phones)</option>
+              <option value="popup" ?selected=${c.detail_mode === "popup"}>Open Popup (Best for Wall Dashboards)</option>
             </select>
           </div>
 
