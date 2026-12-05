@@ -6,7 +6,7 @@
  * Version 1.0.2 - Unlock Rule Edit Fix, Immediate Rule Eval & Command Center Guides
  */
 
-const CARD_VERSION = "1.3.0";
+const CARD_VERSION = "1.3.1";
 const ENGINE_DOMAIN = "passable_smart_chores_engine";
 
 const LitElement = Object.getPrototypeOf(
@@ -92,6 +92,7 @@ class PassableChoresCard extends LitElement {
       subtitle: "Smart Chores, Streaks & Screen Unlocks",
       display_mode: "summary",
       layout: "board",
+      tile_columns: "auto",
       tile_size: "large",
       detail_mode: "expand",
       show_header: false,
@@ -302,6 +303,11 @@ class PassableChoresCard extends LitElement {
     const layout = ["board", "tiles", "rows", "rings"].includes(config.layout)
       ? config.layout
       : "board";
+    const parsedCols = Number(config.tile_columns);
+    const tileColumns =
+      Number.isInteger(parsedCols) && parsedCols >= 1 && parsedCols <= 4
+        ? parsedCols
+        : "auto";
     const legacyHide = config.hide_admin_setup === true;
     const hasAdminUsers = Array.isArray(config.admin_users) && config.admin_users.length > 0;
     const adminVisibility = ["everyone", "admins_only", "selected_users", "hidden"].includes(config.admin_visibility)
@@ -319,6 +325,7 @@ class PassableChoresCard extends LitElement {
           : "Smart Chores, Streaks & Screen Unlocks",
       display_mode: displayMode,
       layout,
+      tile_columns: tileColumns,
       tile_size: config.tile_size === "compact" ? "compact" : "large",
       detail_mode: config.detail_mode === "popup" ? "popup" : "expand",
       show_header:
@@ -334,6 +341,7 @@ class PassableChoresCard extends LitElement {
       admin_users: Array.isArray(config.admin_users) ? config.admin_users : [],
       hide_admin_setup: adminVisibility === "hidden",
       ...config,
+      tile_columns: tileColumns,
       detail_mode: config.detail_mode === "popup" ? "popup" : "expand",
       admin_visibility: adminVisibility,
       admin_users: Array.isArray(config.admin_users) ? config.admin_users : [],
@@ -1528,6 +1536,22 @@ class PassableChoresCard extends LitElement {
     `;
   }
 
+  _isAvatarUrl(av) {
+    return Boolean(av && (String(av).startsWith("/") || String(av).startsWith("http")));
+  }
+
+  _renderInlineAvatar(av, name = "", size = 18) {
+    if (this._isAvatarUrl(av)) {
+      return html`<img class="inline-avatar-img" src="${av}" alt="${name}" style="width:${size}px;height:${size}px;" />`;
+    }
+    return av || "🧒";
+  }
+
+  _avatarTextPrefix(av) {
+    if (!av || this._isAvatarUrl(av)) return "";
+    return `${av} `;
+  }
+
   _renderAvatar(kid, size = 34) {
     const av = kid.avatar || "🧒";
     const isUrl = av.startsWith("/") || av.startsWith("http");
@@ -1702,11 +1726,18 @@ class PassableChoresCard extends LitElement {
   }
 
   _renderTilesLayout(visibleKids) {
+    const cfgCols = this.config?.tile_columns;
+    const isFixedCols = Number.isInteger(cfgCols) && cfgCols >= 1 && cfgCols <= 4;
+    const gridCols = isFixedCols
+      ? `repeat(${cfgCols}, minmax(0, 1fr))`
+      : "repeat(auto-fit, minmax(145px, 1fr))";
+    const canSpanLast = isFixedCols && cfgCols === 2 && visibleKids.length % 2 === 1;
+
     return html`
-      <div class="kid-tiles-grid">
+      <div class="kid-tiles-grid" style="grid-template-columns:${gridCols};">
         ${visibleKids.map((kid, idx) => {
           const isSelected = this._drawerMode === kid.kid_id;
-          const spanClass = visibleKids.length % 2 === 1 && idx === visibleKids.length - 1 ? "span-2" : "";
+          const spanClass = canSpanLast && idx === visibleKids.length - 1 ? "span-2" : "";
           return html`
             <div
               class="kid-summary-tile ${spanClass} ${kid.is_all_done_today ? "all-done" : ""} ${isSelected ? "selected" : ""}"
@@ -1721,7 +1752,9 @@ class PassableChoresCard extends LitElement {
                     <div class="tile-sub">
                       ${kid.is_all_done_today
                         ? "All Done! 🎉"
-                        : `${kid.required_due_completed}/${kid.required_due_total} required`}
+                        : kid.required_due_total > 0
+                          ? `${kid.required_due_completed}/${kid.required_due_total} required`
+                          : `${kid.visible_completed}/${kid.visible_total} optional`}
                       ${kid.streak_current > 0 ? ` · 🔥${kid.streak_current}` : ""}
                     </div>
                   </div>
@@ -1799,7 +1832,11 @@ class PassableChoresCard extends LitElement {
                   <circle cx="20" cy="20" r="${r}" fill="none" stroke="${stroke}" stroke-width="3.2" stroke-linecap="round"
                     stroke-opacity="${pct > 0 ? 1 : 0}" stroke-dasharray="${dash} ${c}"></circle>
                 </svg>`}
-                <span class="ring-val">${kid.avatar || `${pct}%`}</span>
+                <span class="ring-val">
+                  ${this._isAvatarUrl(kid.avatar)
+                    ? html`<img class="ring-avatar-img" src="${kid.avatar}" alt="${kid.name}" />`
+                    : (kid.avatar || `${pct}%`)}
+                </span>
               </div>
               <span class="ring-name">${kid.name}</span>
               <span class="ring-sub">${kid.required_due_completed}/${kid.required_due_total}${kid.streak_current > 0 ? ` 🔥${kid.streak_current}` : ""}</span>
@@ -1852,7 +1889,7 @@ class PassableChoresCard extends LitElement {
                             <span class="drawer-emoji">${p.emoji}</span>
                             <div>
                               <div class="drawer-row-title">${p.title}</div>
-                              <div class="drawer-row-sub">${p.kid_avatar} ${p.kid_name} · +${p.points} ⭐</div>
+                              <div class="drawer-row-sub">${this._renderInlineAvatar(p.kid_avatar, p.kid_name, 14)} ${p.kid_name} · +${p.points} ⭐</div>
                             </div>
                           </div>
                           <div class="drawer-actions">
@@ -1867,7 +1904,7 @@ class PassableChoresCard extends LitElement {
                             <span class="drawer-emoji">${p.emoji}</span>
                             <div>
                               <div class="drawer-row-title">${p.title}</div>
-                              <div class="drawer-row-sub">${p.kid_avatar} ${p.kid_name} · ${p.cost} ⭐</div>
+                              <div class="drawer-row-sub">${this._renderInlineAvatar(p.kid_avatar, p.kid_name, 14)} ${p.kid_name} · ${p.cost} ⭐</div>
                             </div>
                           </div>
                           <div class="drawer-actions">
@@ -1908,7 +1945,7 @@ class PassableChoresCard extends LitElement {
                         class="kid-pick-pill ${this._selectedBountyKidId === k.kid_id ? "active" : ""}"
                         style="--kid-accent:${k.accent_color};"
                         @click=${() => (this._selectedBountyKidId = k.kid_id)}
-                      >${k.avatar} ${k.name}</button>
+                      >${this._renderInlineAvatar(k.avatar, k.name, 16)} ${k.name}</button>
                     `
                   )}
                 </div>
@@ -1971,7 +2008,7 @@ class PassableChoresCard extends LitElement {
                         class="kid-pick-pill ${activeKid?.kid_id === k.kid_id ? "active" : ""}"
                         style="--kid-accent:${k.accent_color};"
                         @click=${() => (this._selectedRewardKidId = k.kid_id)}
-                      >${k.avatar} ${k.name} (${k.points} ⭐)</button>
+                      >${this._renderInlineAvatar(k.avatar, k.name, 16)} ${k.name} (${k.points} ⭐)</button>
                     `
                   )}
                 </div>
@@ -2014,7 +2051,7 @@ class PassableChoresCard extends LitElement {
           ? ""
           : html`
               <div class="drawer-header">
-                <span class="drawer-title">${kid.avatar} ${kid.name}'s Chores</span>
+                <span class="drawer-title">${this._renderInlineAvatar(kid.avatar, kid.name, 20)} ${kid.name}'s Chores</span>
                 <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
                   <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
                 </button>
@@ -2047,15 +2084,15 @@ class PassableChoresCard extends LitElement {
       sheetSub = "Redeem earned stars";
     } else if (activeKid) {
       const board = activeKid.board || [];
-      const doneCount = board.filter((c) => c.status === "done" || c.status === "approved").length;
-      sheetTitle = `${activeKid.avatar} ${activeKid.name}'s Chores`;
+      const doneCount = board.filter((c) => c.status === "completed").length;
+      sheetTitle = html`${this._renderInlineAvatar(activeKid.avatar, activeKid.name, 22)} ${activeKid.name}'s Chores`;
       sheetSub = `${doneCount}/${board.length} done · ${activeKid.points ?? 0} ⭐`;
     } else {
       return "";
     }
 
     const switcherItems = [
-      ...visibleKids.map((k) => ({ id: k.kid_id, label: `${k.avatar} ${k.name}` })),
+      ...visibleKids.map((k) => ({ id: k.kid_id, label: html`${this._renderInlineAvatar(k.avatar, k.name, 16)} ${k.name}` })),
       ...(bounties.length > 0 || this._drawerMode === "bounties"
         ? [{ id: "bounties", label: "⭐ Bounties" }]
         : []),
@@ -2538,7 +2575,7 @@ class PassableChoresCard extends LitElement {
                             else set.add(k.kid_id);
                             this._choreDraft = { ...d, assigned_kids: Array.from(set) };
                           }}
-                        >${k.avatar} ${k.name}</button>
+                        >${this._renderInlineAvatar(k.avatar, k.name, 16)} ${k.name}</button>
                       `;
                     })}
                   </div>
@@ -2600,7 +2637,7 @@ class PassableChoresCard extends LitElement {
                 aria-label="Filter chores by child"
               >
                 <option value="all" ?selected=${this._choreFilterKid === "all"}>All Kids</option>
-                ${kids.map((k) => html`<option value="${k.kid_id}" ?selected=${this._choreFilterKid === k.kid_id}>${k.avatar} ${k.name}</option>`)}
+                ${kids.map((k) => html`<option value="${k.kid_id}" ?selected=${this._choreFilterKid === k.kid_id}>${this._avatarTextPrefix(k.avatar)}${k.name}</option>`)}
               </select>
             </div>
             <div class="drawer-actions">
@@ -2984,7 +3021,7 @@ class PassableChoresCard extends LitElement {
                                 @change=${(ev) => (this._ruleDraft = { ...r, kid_id: ev.target.value })}
                               >
                                 <option value="" ?selected=${!r.kid_id}>Select Child...</option>
-                                ${kids.map((kid) => html`<option value="${kid.kid_id}" ?selected=${r.kid_id === kid.kid_id}>${kid.avatar} ${kid.name}</option>`)}
+                                ${kids.map((kid) => html`<option value="${kid.kid_id}" ?selected=${r.kid_id === kid.kid_id}>${this._avatarTextPrefix(kid.avatar)}${kid.name}</option>`)}
                               </select>
                             </div>
                           `
@@ -4090,7 +4127,19 @@ class PassableChoresCard extends LitElement {
       .confetti-layer span { animation: confettiBurst 2.2s ease-out forwards; }
 
       /* TILES / ROWS / RINGS ALTERNATE LAYOUTS */
-      .kid-tiles-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+      .inline-avatar-img {
+        border-radius: 50%;
+        object-fit: cover;
+        vertical-align: middle;
+        flex-shrink: 0;
+      }
+      .ring-avatar-img {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        object-fit: cover;
+      }
+      .kid-tiles-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 7px; }
       .kid-summary-tile {
         position: relative;
         overflow: hidden;
@@ -4108,7 +4157,7 @@ class PassableChoresCard extends LitElement {
       .tile-identity { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
       .tile-text { min-width: 0; }
       .tile-name { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--m3-on-surface); }
-      .tile-sub { font-size: 11.5px; color: var(--m3-on-surface-variant); }
+      .tile-sub { font-size: 11.5px; color: var(--m3-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .tile-stat { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--m3-on-surface); }
       .tile-hairline { position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; background: var(--m3-surface-highest); }
       .tile-hairline-fill { height: 100%; transition: width var(--m3-effects-default); }
@@ -4160,7 +4209,7 @@ class PassableChoresCard extends LitElement {
         gap: 8px;
       }
       .drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-      .drawer-title { font-size: 13px; font-weight: 700; color: var(--m3-on-surface); }
+      .drawer-title { font-size: 13px; font-weight: 700; color: var(--m3-on-surface); display: inline-flex; align-items: center; gap: 6px; }
       .drawer-actions { display: flex; align-items: center; gap: 5px; }
       .drawer-manage-btn {
         padding: 5px 11px;
@@ -4215,6 +4264,9 @@ class PassableChoresCard extends LitElement {
       .kid-pick-pill {
         position: relative;
         overflow: hidden;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
         padding: 6px 12px;
         min-height: 34px;
         border-radius: var(--m3-radius-full);
@@ -4456,6 +4508,9 @@ class PassableChoresCard extends LitElement {
       .popup-header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
       .popup-header h3 {
         margin: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         font-family: var(--ha-font-family-heading, var(--font-family, inherit));
         font-size: var(--md-sys-typescale-title-large-size, 1.15rem);
         font-weight: var(--md-sys-typescale-emphasized-title-large-weight, 600);
@@ -4582,6 +4637,11 @@ class PassableChoresCard extends LitElement {
         user-select: none;
         box-sizing: border-box;
         transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast), color var(--m3-effects-fast), border-color var(--m3-effects-fast);
+      }
+      .quick-sheet-tab > span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
       }
       .quick-sheet-tab:first-child {
         border-start-start-radius: var(--m3-radius-full);
@@ -5085,11 +5145,33 @@ class PassableChoresCardEditor extends LitElement {
             <label class="form-label">Layout Style</label>
             <select class="custom-select" .value=${c.layout || "board"} @change=${(ev) => this._updateConfig({ layout: ev.target.value })}>
               <option value="board" ?selected=${(c.layout || "board") === "board"}>Kid Columns Board (Recommended)</option>
-              <option value="tiles" ?selected=${c.layout === "tiles"}>Compact 2-Column Kid Tiles</option>
+              <option value="tiles" ?selected=${c.layout === "tiles"}>Compact Kid Tiles</option>
               <option value="rows" ?selected=${c.layout === "rows"}>Stacked Kid Rows</option>
               <option value="rings" ?selected=${c.layout === "rings"}>Circular Progress Rings</option>
             </select>
           </div>
+
+          ${c.layout === "tiles"
+            ? html`
+                <div class="form-group">
+                  <label class="form-label">Tile Columns</label>
+                  <select
+                    class="custom-select"
+                    .value=${String(c.tile_columns ?? "auto")}
+                    @change=${(ev) => {
+                      const val = ev.target.value;
+                      this._updateConfig({ tile_columns: val === "auto" ? "auto" : Number(val) });
+                    }}
+                  >
+                    <option value="auto" ?selected=${(c.tile_columns ?? "auto") === "auto"}>Auto (Responsive — 2 on phones, 3+ on wall panels)</option>
+                    <option value="2" ?selected=${Number(c.tile_columns) === 2}>2 Columns</option>
+                    <option value="3" ?selected=${Number(c.tile_columns) === 3}>3 Columns</option>
+                    <option value="4" ?selected=${Number(c.tile_columns) === 4}>4 Columns</option>
+                    <option value="1" ?selected=${Number(c.tile_columns) === 1}>1 Column</option>
+                  </select>
+                </div>
+              `
+            : ""}
 
           <div class="form-group">
             <label class="form-label">Chore Tile Size</label>

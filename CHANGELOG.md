@@ -2,6 +2,15 @@
 
 All notable changes to **Passable Smart Chores Engine** will be documented in this file.
 
+## [1.3.1] - 2026-12-04
+
+### ✨ Added
+- **Configurable Columns for Compact Kid Tiles**: Added `tile_columns` (`auto`, `1`, `2`, `3`, `4`) to `passable-chores-card` and its Visual Editor, defaulting to `auto` (`repeat(auto-fit, minmax(145px, 1fr))`) so phones keep 2 columns while wider wall panels expand to 3+ columns.
+
+### 🐛 Fixed
+- **Quick-Sheet Popup Chore Completion Counter**: Fixed the kid header subtitle in `detail_mode: "popup"` showing `0/N done` by matching `status === "completed"` instead of `"done"`/`"approved"`.
+- **Custom Kid Avatar Image URL Rendering**: Custom `/local/...` and `http...` kid avatar URLs now render as circular `<img>` thumbnails across quick-sheet popup headers, switcher tabs, rings, inline drawers, and assignment pills, and are omitted as raw URLs in `<option>` dropdowns.
+
 ## [1.1.0] - 2026-12-01
 
 ### ✨ Material 3 Expressive (M3E) Design Overhaul
