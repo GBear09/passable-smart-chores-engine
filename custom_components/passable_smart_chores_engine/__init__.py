@@ -20,6 +20,8 @@ from .const import (
     CONF_SEED_STARTER_TEMPLATES,
     CONF_WEEKLY_DUE_DAY,
     CONF_WEEKLY_RESET_DAY,
+    AVATARS_STORAGE_DIR,
+    AVATARS_URL_PATH,
     DOMAIN,
     FRONTEND_URL_PATH,
     VERSION,
@@ -48,11 +50,19 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
         _LOGGER.warning("Passable Chores Card file not found at %s", card_path)
         return
 
+    avatars_dir = Path(hass.config.path(".storage", AVATARS_STORAGE_DIR))
+    await hass.async_add_executor_job(
+        lambda: avatars_dir.mkdir(parents=True, exist_ok=True)
+    )
+
     try:
         from homeassistant.components.http import StaticPathConfig
 
         await hass.http.async_register_static_paths(
-            [StaticPathConfig(FRONTEND_URL_PATH, str(card_path), cache_headers=False)]
+            [
+                StaticPathConfig(FRONTEND_URL_PATH, str(card_path), cache_headers=False),
+                StaticPathConfig(AVATARS_URL_PATH, str(avatars_dir), cache_headers=False),
+            ]
         )
         hass.data[DOMAIN]["frontend_registered"] = True
         _LOGGER.info("Passable Chores Card registered at %s", FRONTEND_URL_PATH)
@@ -60,6 +70,9 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
         try:
             hass.http.register_static_path(
                 FRONTEND_URL_PATH, str(card_path), cache_headers=False
+            )
+            hass.http.register_static_path(
+                AVATARS_URL_PATH, str(avatars_dir), cache_headers=False
             )
             hass.data[DOMAIN]["frontend_registered"] = True
             _LOGGER.info(

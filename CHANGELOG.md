@@ -2,6 +2,12 @@
 
 All notable changes to **Passable Smart Chores Engine** will be documented in this file.
 
+## [1.4.0] - 2026-12-06
+
+### ✨ Added
+- **Drag-and-Drop Child Photo Avatars**: Added a photo dropzone (drag & drop or click to browse) in the Child Profile editor inside **Kids & Trust**. Images are automatically center-cropped to a `256×256` square in the browser and uploaded via a new `passable_smart_chores_engine/upload_avatar` WebSocket command to `.storage/passable_chores_avatars/` (served at `/passable_chores_avatars/...`).
+- **Stars & Daily Streak in Compact Kid Tiles and Rings**: Both the **Compact Kid Tiles** (`tiles`) and **Circular Progress Rings** (`rings`) layouts now display each child's star count (`⭐`) and daily streak (`🔥 Nd`), respecting the integration's Points and Streaks gamification settings.
+
 ## [1.3.1] - 2026-12-04
 
 ### ✨ Added

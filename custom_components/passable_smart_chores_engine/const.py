@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 DOMAIN = "passable_smart_chores_engine"
-VERSION = "1.3.1"
+VERSION = "1.4.0"
 STORAGE_KEY = "passable_smart_chores_engine"
 STORAGE_VERSION = 1
 
 FRONTEND_URL_PATH = "/passable_chores_frontend/passable-chores-card.js"
+AVATARS_URL_PATH = "/passable_chores_avatars"
+AVATARS_STORAGE_DIR = "passable_chores_avatars"
 
 # Days & scheduling
 DAYS_OF_WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]

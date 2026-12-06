@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import logging
+from pathlib import Path
+import re
 from typing import Any, Callable
+import uuid
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
@@ -13,6 +17,8 @@ from homeassistant.helpers.event import async_track_state_change_event
 import voluptuous as vol
 
 from .const import (
+    AVATARS_STORAGE_DIR,
+    AVATARS_URL_PATH,
     DOMAIN,
     SIGNAL_ENGINE_UPDATED,
     SIGNAL_KID_ADDED,
@@ -60,6 +66,7 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
         ws_seed_sample_data,
         ws_verify_pin,
         ws_save_security_settings,
+        ws_upload_avatar,
     ):
         websocket_api.async_register_command(hass, cmd)
 
@@ -364,6 +371,76 @@ async def ws_reorder_kids(
         return
     await engine.async_reorder_kids(msg["kid_ids"])
     connection.send_result(msg["id"], {"success": True})
+
+
+_AVATAR_DATA_URL_RE = re.compile(
+    r"^data:image/(png|jpeg|jpg|webp|gif);base64,(.+)$",
+    re.IGNORECASE | re.DOTALL,
+)
+_MAX_AVATAR_BYTES = 2 * 1024 * 1024
+
+
+def _save_avatar_image(
+    avatars_dir: Path, image_data: str, kid_id: str | None = None
+) -> str:
+    """Validate a base64 image data URL, write it to avatars_dir, and return its URL path."""
+    match = _AVATAR_DATA_URL_RE.match(str(image_data or "").strip())
+    if not match:
+        raise ValueError("Unsupported image format")
+
+    ext = match.group(1).lower()
+    b64_part = match.group(2).strip()
+    try:
+        raw = base64.b64decode(b64_part, validate=True)
+    except Exception as err:
+        raise ValueError("Invalid base64 image payload") from err
+
+    if not raw or len(raw) > _MAX_AVATAR_BYTES:
+        raise ValueError("Image must be non-empty and under 2 MB")
+
+    if ext == "png" and not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Invalid image data")
+    if ext in ("jpeg", "jpg") and not raw.startswith(b"\xff\xd8\xff"):
+        raise ValueError("Invalid image data")
+    if ext == "webp" and not (len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"):
+        raise ValueError("Invalid image data")
+    if ext == "gif" and not (raw.startswith(b"GIF87a") or raw.startswith(b"GIF89a")):
+        raise ValueError("Invalid image data")
+
+    if ext == "jpeg":
+        ext = "jpg"
+
+    safe_prefix = re.sub(r"[^a-zA-Z0-9_]+", "_", str(kid_id or "kid")).strip("_")[:32] or "kid"
+    filename = f"{safe_prefix}_{uuid.uuid4().hex[:10]}.{ext}"
+    avatars_dir.mkdir(parents=True, exist_ok=True)
+    (avatars_dir / filename).write_bytes(raw)
+    return f"{AVATARS_URL_PATH}/{filename}"
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/upload_avatar",
+        vol.Required("image_data"): str,
+        vol.Optional("kid_id"): vol.Any(str, None),
+    }
+)
+@websocket_api.async_response
+async def ws_upload_avatar(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    avatars_dir = Path(hass.config.path(".storage", AVATARS_STORAGE_DIR))
+    try:
+        url = await hass.async_add_executor_job(
+            _save_avatar_image, avatars_dir, msg["image_data"], msg.get("kid_id")
+        )
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_image", str(err))
+        return
+    except Exception as err:
+        _LOGGER.error("Failed to save avatar image: %s", err)
+        connection.send_error(msg["id"], "upload_failed", "Could not save avatar image")
+        return
+    connection.send_result(msg["id"], {"success": True, "url": url})
 
 
 @websocket_api.websocket_command(

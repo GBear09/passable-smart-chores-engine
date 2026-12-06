@@ -6,7 +6,7 @@
  * Version 1.0.2 - Unlock Rule Edit Fix, Immediate Rule Eval & Command Center Guides
  */
 
-const CARD_VERSION = "1.3.1";
+const CARD_VERSION = "1.4.0";
 const ENGINE_DOMAIN = "passable_smart_chores_engine";
 
 const LitElement = Object.getPrototypeOf(
@@ -126,6 +126,8 @@ class PassableChoresCard extends LitElement {
       _choreDraft: { state: true },
       _kidFormOpen: { state: true },
       _kidCustomAvatar: { state: true },
+      _avatarDragOver: { state: true },
+      _avatarUploading: { state: true },
       _editingKidId: { state: true },
       _kidDraft: { state: true },
       _unlocksSubTab: { state: true },
@@ -173,6 +175,8 @@ class PassableChoresCard extends LitElement {
     this._choreDraft = this._emptyChoreDraft();
     this._kidFormOpen = false;
     this._kidCustomAvatar = false;
+    this._avatarDragOver = false;
+    this._avatarUploading = false;
     this._editingKidId = null;
     this._kidDraft = this._emptyKidDraft();
     this._unlocksSubTab = "unlocks";
@@ -844,6 +848,8 @@ class PassableChoresCard extends LitElement {
         this._editingKidId = null;
         this._kidFormOpen = false;
         this._kidCustomAvatar = false;
+        this._avatarDragOver = false;
+        this._avatarUploading = false;
         this._emojiPickerTarget = null;
         this._kidDraft = this._emptyKidDraft();
         this._fireHaptic("success");
@@ -852,6 +858,111 @@ class PassableChoresCard extends LitElement {
         this._showToast(err?.message || "Failed to save child");
       }
     });
+  }
+
+  _processAvatarImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !String(file.type || "").startsWith("image/")) {
+        reject(new Error("Please drop an image file (PNG, JPG, WebP, or GIF)"));
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        reject(new Error("Image is too large (max 15 MB)"));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Could not read image file"));
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        if (file.type === "image/gif" && file.size <= 1024 * 1024) {
+          resolve(dataUrl);
+          return;
+        }
+        const img = new Image();
+        img.onerror = () => reject(new Error("Invalid image file"));
+        img.onload = () => {
+          const size = 256;
+          const side = Math.min(img.width, img.height);
+          const sx = Math.max(0, (img.width - side) / 2);
+          const sy = Math.max(0, (img.height - side) / 2);
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            reject(new Error("Canvas unavailable"));
+            return;
+          }
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          let out = canvas.toDataURL("image/webp", 0.86);
+          if (!out.startsWith("data:image/webp")) {
+            out = canvas.toDataURL("image/jpeg", 0.86);
+          }
+          resolve(out);
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async _handleAvatarFile(file) {
+    if (!file || this._avatarUploading) return;
+    if (!this.hass) {
+      this._showToast("Home Assistant connection not ready");
+      return;
+    }
+    this._avatarUploading = true;
+    try {
+      const dataUrl = await this._processAvatarImage(file);
+      const res = await this.hass.callWS({
+        type: `${ENGINE_DOMAIN}/upload_avatar`,
+        image_data: dataUrl,
+        kid_id: this._kidDraft?.kid_id || null,
+      });
+      if (res?.url) {
+        this._kidDraft = { ...this._kidDraft, avatar: res.url };
+        this._kidCustomAvatar = false;
+        this._fireHaptic("success");
+        this._showToast("Avatar photo uploaded — tap Save to apply");
+      }
+    } catch (err) {
+      this._showToast(err?.message || "Could not upload avatar image");
+    } finally {
+      this._avatarUploading = false;
+    }
+  }
+
+  _onAvatarDragOver(ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!this._avatarDragOver) this._avatarDragOver = true;
+  }
+
+  _onAvatarDragLeave(ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    this._avatarDragOver = false;
+  }
+
+  _onAvatarDrop(ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    this._avatarDragOver = false;
+    const file = ev.dataTransfer?.files?.[0];
+    if (file) this._handleAvatarFile(file);
+  }
+
+  _onAvatarFileInput(ev) {
+    const file = ev.target?.files?.[0];
+    if (ev.target) ev.target.value = "";
+    if (file) this._handleAvatarFile(file);
+  }
+
+  _triggerAvatarFileInput(ev) {
+    const input = ev.currentTarget?.querySelector(".avatar-file-input");
+    if (input) input.click();
   }
 
   _deleteKid(kidId, name) {
@@ -1537,7 +1648,8 @@ class PassableChoresCard extends LitElement {
   }
 
   _isAvatarUrl(av) {
-    return Boolean(av && (String(av).startsWith("/") || String(av).startsWith("http")));
+    const s = String(av || "");
+    return Boolean(s && (s.startsWith("/") || s.startsWith("http") || s.startsWith("data:image/")));
   }
 
   _renderInlineAvatar(av, name = "", size = 18) {
@@ -1554,7 +1666,7 @@ class PassableChoresCard extends LitElement {
 
   _renderAvatar(kid, size = 34) {
     const av = kid.avatar || "🧒";
-    const isUrl = av.startsWith("/") || av.startsWith("http");
+    const isUrl = this._isAvatarUrl(av);
     return html`
       <div
         class="kid-avatar"
@@ -1726,6 +1838,9 @@ class PassableChoresCard extends LitElement {
   }
 
   _renderTilesLayout(visibleKids) {
+    const settings = this._wsData?.settings || {};
+    const showPoints = settings.gamification_enabled !== false && settings.points_enabled !== false;
+    const showStreaks = settings.gamification_enabled !== false && settings.streaks_enabled !== false;
     const cfgCols = this.config?.tile_columns;
     const isFixedCols = Number.isInteger(cfgCols) && cfgCols >= 1 && cfgCols <= 4;
     const gridCols = isFixedCols
@@ -1755,7 +1870,6 @@ class PassableChoresCard extends LitElement {
                         : kid.required_due_total > 0
                           ? `${kid.required_due_completed}/${kid.required_due_total} required`
                           : `${kid.visible_completed}/${kid.visible_total} optional`}
-                      ${kid.streak_current > 0 ? ` · 🔥${kid.streak_current}` : ""}
                     </div>
                   </div>
                 </div>
@@ -1763,6 +1877,18 @@ class PassableChoresCard extends LitElement {
                   ${kid.progress_pct}%
                 </div>
               </div>
+              ${showPoints || showStreaks
+                ? html`
+                    <div class="tile-metrics">
+                      ${showPoints
+                        ? html`<span class="tile-metric-chip stars ${(kid.points || 0) > 0 ? "active" : ""}" title="Stars earned">⭐ ${kid.points ?? 0}</span>`
+                        : ""}
+                      ${showStreaks
+                        ? html`<span class="tile-metric-chip streak ${(kid.streak_current || 0) > 0 ? "active" : ""}" title="Daily streak">🔥 ${kid.streak_current ?? 0}d</span>`
+                        : ""}
+                    </div>
+                  `
+                : ""}
               <div class="tile-hairline">
                 <div
                   class="tile-hairline-fill"
@@ -1811,6 +1937,9 @@ class PassableChoresCard extends LitElement {
   }
 
   _renderRingsLayout(visibleKids) {
+    const settings = this._wsData?.settings || {};
+    const showPoints = settings.gamification_enabled !== false && settings.points_enabled !== false;
+    const showStreaks = settings.gamification_enabled !== false && settings.streaks_enabled !== false;
     const r = 16;
     const c = 2 * Math.PI * r;
     return html`
@@ -1820,6 +1949,9 @@ class PassableChoresCard extends LitElement {
           const pct = Math.max(0, Math.min(100, kid.progress_pct || 0));
           const dash = (pct / 100) * c;
           const stroke = kid.is_all_done_today ? "#22c55e" : kid.accent_color;
+          const countText = kid.required_due_total > 0
+            ? `${kid.required_due_completed}/${kid.required_due_total}`
+            : `${kid.visible_completed}/${kid.visible_total}`;
           return html`
             <button
               type="button"
@@ -1839,7 +1971,19 @@ class PassableChoresCard extends LitElement {
                 </span>
               </div>
               <span class="ring-name">${kid.name}</span>
-              <span class="ring-sub">${kid.required_due_completed}/${kid.required_due_total}${kid.streak_current > 0 ? ` 🔥${kid.streak_current}` : ""}</span>
+              <span class="ring-sub">${countText}</span>
+              ${showPoints || showStreaks
+                ? html`
+                    <div class="ring-metrics">
+                      ${showPoints
+                        ? html`<span class="ring-metric-chip stars ${(kid.points || 0) > 0 ? "active" : ""}" title="Stars earned">⭐ ${kid.points ?? 0}</span>`
+                        : ""}
+                      ${showStreaks
+                        ? html`<span class="ring-metric-chip streak ${(kid.streak_current || 0) > 0 ? "active" : ""}" title="Daily streak">🔥 ${kid.streak_current ?? 0}d</span>`
+                        : ""}
+                    </div>
+                  `
+                : ""}
             </button>
           `;
         })}
@@ -2221,8 +2365,10 @@ class PassableChoresCard extends LitElement {
 
   _renderEmojiPopoverButton(targetKey, currentValue, presets, onSelect, allowCustomUrl = false) {
     const isOpen = this._emojiPickerTarget === targetKey;
-    const isUrl = String(currentValue || "").startsWith("/") || String(currentValue || "").startsWith("http");
-    const displayEmoji = isUrl ? "🖼️" : currentValue || presets[0];
+    const isUrl = this._isAvatarUrl(currentValue);
+    const displayEmoji = isUrl
+      ? html`<img class="inline-avatar-img" src="${currentValue}" alt="" style="width:24px;height:24px;" />`
+      : currentValue || presets[0];
 
     return html`
       <div class="emoji-picker-wrap" @click=${(ev) => ev.stopPropagation()}>
@@ -2743,6 +2889,8 @@ class PassableChoresCard extends LitElement {
                     @click=${() => {
                       this._kidFormOpen = false;
                       this._kidCustomAvatar = false;
+                      this._avatarDragOver = false;
+                      this._avatarUploading = false;
                       this._emojiPickerTarget = null;
                       this._kidDraft = this._emptyKidDraft();
                     }}
@@ -2769,6 +2917,57 @@ class PassableChoresCard extends LitElement {
                       .value=${k.name}
                       @input=${(ev) => (this._kidDraft = { ...k, name: ev.target.value })}
                     />
+                  </div>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label">Photo Avatar</label>
+                  <div
+                    class="avatar-dropzone ${this._avatarDragOver ? "drag-over" : ""} ${this._avatarUploading ? "uploading" : ""}"
+                    @dragenter=${(ev) => this._onAvatarDragOver(ev)}
+                    @dragover=${(ev) => this._onAvatarDragOver(ev)}
+                    @dragleave=${(ev) => this._onAvatarDragLeave(ev)}
+                    @drop=${(ev) => this._onAvatarDrop(ev)}
+                    @click=${(ev) => this._triggerAvatarFileInput(ev)}
+                  >
+                    <input
+                      type="file"
+                      class="avatar-file-input"
+                      accept="image/*"
+                      style="display:none;"
+                      @change=${(ev) => this._onAvatarFileInput(ev)}
+                    />
+                    <div
+                      class="avatar-dropzone-preview"
+                      style="border-color:${k.accent_color || "#039BE5"};background:${hexToRgba(k.accent_color || "#039BE5", 0.14)};"
+                    >
+                      ${this._isAvatarUrl(k.avatar)
+                        ? html`<img src="${k.avatar}" alt="${k.name || "Avatar"}" />`
+                        : html`<span>${k.avatar || "🧒"}</span>`}
+                    </div>
+                    <div class="avatar-dropzone-text">
+                      <div class="avatar-dropzone-title">
+                        ${this._avatarUploading
+                          ? "Uploading photo…"
+                          : this._avatarDragOver
+                            ? "Drop photo to set avatar"
+                            : "Drop a photo here or click to browse"}
+                      </div>
+                      <div class="avatar-dropzone-sub">PNG, JPG, WebP, or GIF — auto-cropped to a square</div>
+                    </div>
+                    ${this._isAvatarUrl(k.avatar) && !this._avatarUploading
+                      ? html`
+                          <button
+                            type="button"
+                            class="avatar-remove-btn"
+                            @click=${(ev) => {
+                              ev.stopPropagation();
+                              this._kidDraft = { ...k, avatar: "🧒" };
+                              this._kidCustomAvatar = false;
+                            }}
+                          >Remove</button>
+                        `
+                      : ""}
                   </div>
                 </div>
 
@@ -2851,6 +3050,8 @@ class PassableChoresCard extends LitElement {
                     @click=${() => {
                       this._kidDraft = this._emptyKidDraft();
                       this._kidCustomAvatar = false;
+                      this._avatarDragOver = false;
+                      this._avatarUploading = false;
                       this._kidFormOpen = true;
                     }}
                   >+ Add Child</button>
@@ -2877,7 +3078,12 @@ class PassableChoresCard extends LitElement {
                         class="icon-mini-btn"
                         @click=${() => {
                           this._kidDraft = { ...kid };
-                          this._kidCustomAvatar = Boolean(kid.avatar && (kid.avatar.startsWith("/") || kid.avatar.startsWith("http")));
+                          const av = String(kid.avatar || "");
+                          this._kidCustomAvatar = Boolean(
+                            av && !av.startsWith("/passable_chores_avatars/") && (av.startsWith("/") || av.startsWith("http"))
+                          );
+                          this._avatarDragOver = false;
+                          this._avatarUploading = false;
                           this._kidFormOpen = true;
                         }}
                       ><ha-icon icon="mdi:pencil-outline" style="--mdc-icon-size:15px;"></ha-icon></button>
@@ -4159,6 +4365,21 @@ class PassableChoresCard extends LitElement {
       .tile-name { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--m3-on-surface); }
       .tile-sub { font-size: 11.5px; color: var(--m3-on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .tile-stat { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--m3-on-surface); }
+      .tile-metrics { display: flex; align-items: center; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+      .tile-metric-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 11px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        padding: 2px 7px;
+        border-radius: var(--m3-radius-full);
+        background: var(--m3-surface-high);
+        color: var(--m3-on-surface-variant);
+      }
+      .tile-metric-chip.stars.active { background: var(--m3-warn-soft); color: var(--m3-warn); }
+      .tile-metric-chip.streak.active { background: color-mix(in srgb, #f97316 14%, transparent); color: #ea580c; }
       .tile-hairline { position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; background: var(--m3-surface-highest); }
       .tile-hairline-fill { height: 100%; transition: width var(--m3-effects-default); }
 
@@ -4199,6 +4420,21 @@ class PassableChoresCard extends LitElement {
       .ring-val { position: absolute; font-size: 16px; }
       .ring-name { font-size: 12px; font-weight: 700; color: var(--m3-on-surface); }
       .ring-sub { font-size: 11px; color: var(--m3-on-surface-variant); font-variant-numeric: tabular-nums; }
+      .ring-metrics { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+      .ring-metric-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        font-size: 10.5px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        padding: 1px 5px;
+        border-radius: var(--m3-radius-full);
+        background: var(--m3-surface-high);
+        color: var(--m3-on-surface-variant);
+      }
+      .ring-metric-chip.stars.active { background: var(--m3-warn-soft); color: var(--m3-warn); }
+      .ring-metric-chip.streak.active { background: color-mix(in srgb, #f97316 14%, transparent); color: #ea580c; }
 
       /* INLINE DRAWER */
       .chores-drawer {
@@ -4845,6 +5081,56 @@ class PassableChoresCard extends LitElement {
       .preset-chip:active, .emoji-chip:active, .tiny-preset-btn:active { border-radius: var(--m3-radius-sm); transform: scale(0.95); }
       .emoji-chip.active { border-color: var(--m3-primary); background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
       .color-swatches-row { display: flex; flex-wrap: wrap; gap: 7px; }
+      .avatar-dropzone {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: var(--m3-radius-md);
+        border: 1.5px dashed color-mix(in srgb, var(--m3-outline-variant) 85%, transparent);
+        background: var(--m3-surface);
+        cursor: pointer;
+        transition: border-color var(--m3-effects-fast), background var(--m3-effects-fast), transform var(--m3-spatial-fast);
+      }
+      .avatar-dropzone:hover {
+        border-color: var(--m3-primary);
+        background: var(--m3-surface-high);
+      }
+      .avatar-dropzone.drag-over {
+        border-color: var(--m3-primary);
+        background: var(--m3-primary-container);
+        transform: scale(0.99);
+      }
+      .avatar-dropzone.uploading { opacity: 0.7; pointer-events: none; }
+      .avatar-dropzone-preview {
+        width: 44px;
+        height: 44px;
+        border-radius: var(--m3-radius-full);
+        border: 2px solid var(--m3-primary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      .avatar-dropzone-preview img { width: 100%; height: 100%; object-fit: cover; }
+      .avatar-dropzone-text { flex: 1; min-width: 0; }
+      .avatar-dropzone-title { font-size: 13px; font-weight: 600; color: var(--m3-on-surface); }
+      .avatar-dropzone-sub { font-size: 11.5px; color: var(--m3-on-surface-variant); margin-top: 2px; }
+      .avatar-remove-btn {
+        padding: 4px 10px;
+        border-radius: var(--m3-radius-full);
+        border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 65%, transparent);
+        background: var(--m3-surface-high);
+        color: var(--m3-on-surface-variant);
+        font-family: inherit;
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .avatar-remove-btn:hover { color: var(--m3-danger); border-color: var(--m3-danger); }
       .color-swatch {
         width: 30px;
         height: 30px;

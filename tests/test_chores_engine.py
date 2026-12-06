@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 from datetime import date, datetime, timezone
 import pathlib
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -52,6 +54,9 @@ from custom_components.passable_smart_chores_engine.storage import (  # noqa: E4
     normalize_kid,
     normalize_reward,
     normalize_unlock_rule,
+)
+from custom_components.passable_smart_chores_engine.websocket import (  # noqa: E402
+    _save_avatar_image,
 )
 
 
@@ -456,6 +461,32 @@ class TestChoresEngine(unittest.IsolatedAsyncioTestCase):
                 },
                 blocking=False,
             )
+
+    def test_save_avatar_image_validation_and_storage(self):
+        png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+        valid_b64 = base64.b64encode(png_bytes).decode("ascii")
+        valid_data_url = f"data:image/png;base64,{valid_b64}"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            avatars_dir = pathlib.Path(tmpdir)
+            url = _save_avatar_image(avatars_dir, valid_data_url, "emma_1")
+            self.assertTrue(url.startswith("/passable_chores_avatars/emma_1_"))
+            self.assertTrue(url.endswith(".png"))
+            saved_files = list(avatars_dir.iterdir())
+            self.assertEqual(len(saved_files), 1)
+            self.assertEqual(saved_files[0].read_bytes(), png_bytes)
+
+            with self.assertRaises(ValueError):
+                _save_avatar_image(avatars_dir, "data:image/svg+xml;base64,PHN2Zz4=", "emma_1")
+
+            bad_magic_b64 = base64.b64encode(b"NOTAPNG" + b"\x00" * 20).decode("ascii")
+            with self.assertRaises(ValueError):
+                _save_avatar_image(avatars_dir, f"data:image/png;base64,{bad_magic_b64}", "emma_1")
+
+            oversized_bytes = b"\x89PNG\r\n\x1a\n" + (b"a" * (2 * 1024 * 1024 + 10))
+            oversized_b64 = base64.b64encode(oversized_bytes).decode("ascii")
+            with self.assertRaises(ValueError):
+                _save_avatar_image(avatars_dir, f"data:image/png;base64,{oversized_b64}", "emma_1")
 
 
 if __name__ == "__main__":

@@ -1194,9 +1194,11 @@ class PassableChoresEngine:
         self._pending_action_tokens[token] = ("chore", chore["chore_id"], kid["kid_id"])
         approve_action = f"{ACTION_APPROVE_CHORE_PREFIX}{token}"
         reject_action = f"{ACTION_REJECT_CHORE_PREFIX}{token}"
+        raw_av = str(kid.get("avatar") or "🧒")
+        av_prefix = "" if raw_av.startswith(("/", "http", "data:")) else f"{raw_av} "
         payload = {
             "title": f"Chore Approval: {kid['name']}",
-            "message": f"{kid.get('avatar', '🧒')} {kid['name']} finished {chore.get('emoji', '🧹')} {chore['name']}.",
+            "message": f"{av_prefix}{kid['name']} finished {chore.get('emoji', '🧹')} {chore['name']}.",
             "data": {
                 "tag": f"passable_chore_{chore['chore_id']}_{kid['kid_id']}",
                 "actions": [
