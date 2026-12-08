@@ -18,6 +18,7 @@ import tests.ha_mock  # noqa: E402, F401
 from custom_components.passable_smart_chores_engine.const import (  # noqa: E402
     ASSIGN_EACH,
     ASSIGN_ROTATE_WEEKLY,
+    ASSIGN_UP_FOR_GRABS,
     REDEMPTION_DENIED,
     REDEMPTION_PENDING,
     REWARD_PARENT_FULFILLED,
@@ -34,6 +35,7 @@ from custom_components.passable_smart_chores_engine.const import (  # noqa: E402
     STATUS_WAITING_APPROVAL,
     TARGET_MODE_LOCKOUT_SWITCH,
     TARGET_MODE_SCREEN_TIME,
+    TIER_BONUS,
     TIER_REQUIRED,
     TRUST_APPROVAL,
     TRUST_HONOR,
@@ -487,6 +489,72 @@ class TestChoresEngine(unittest.IsolatedAsyncioTestCase):
             oversized_b64 = base64.b64encode(oversized_bytes).decode("ascii")
             with self.assertRaises(ValueError):
                 _save_avatar_image(avatars_dir, f"data:image/png;base64,{oversized_b64}", "emma_1")
+
+    async def test_up_for_grabs_bounty_claim_eligibility_and_undo(self) -> None:
+        self.storage.data["chores"] = {
+            "feed_hudson": normalize_chore(
+                "feed_hudson",
+                {
+                    "name": "Feed and Water Hudson",
+                    "tier": TIER_BONUS,
+                    "schedule_type": SCHEDULE_DAILY,
+                    "assignment_mode": ASSIGN_UP_FOR_GRABS,
+                    "assigned_kids": ["madeleine", "maggie"],
+                    "points": 15,
+                },
+            ),
+        }
+        tue = datetime(2026, 11, 24, 9, 0, tzinfo=timezone.utc)
+
+        # Ineligible kid (Max) cannot claim
+        with self.assertRaises(ValueError):
+            await self.engine.async_complete_chore("feed_hudson", "max", now_local=tue)
+
+        # Eligible kid (Madeleine) claims -> awards 15 stars & sets undo_expires_at
+        res_claim = await self.engine.async_complete_chore("feed_hudson", "madeleine", now_local=tue)
+        self.assertEqual(res_claim["status"], STATUS_COMPLETED)
+        self.assertEqual(self.storage.data["kids"]["madeleine"]["points"], 15)
+
+        ev_claimed = evaluate_kid_boards(self.storage, tue)
+        bounty = ev_claimed["bonus_chores"][0]
+        self.assertEqual(bounty["claimed_by_kid_id"], "madeleine")
+        self.assertEqual(bounty["claimed_by_name"], "Madeleine")
+        self.assertEqual(bounty["claimed_status"], STATUS_COMPLETED)
+        self.assertIsNotNone(bounty["undo_expires_at"])
+
+        # Second eligible kid (Maggie) cannot double-claim while already claimed
+        with self.assertRaises(ValueError):
+            await self.engine.async_complete_chore("feed_hudson", "maggie", now_local=tue)
+
+        # Undo/unclaim reverts Madeleine's points and reopens the bounty for Maggie
+        await self.engine.async_uncomplete_chore("feed_hudson", "madeleine", now_local=tue)
+        self.assertEqual(self.storage.data["kids"]["madeleine"]["points"], 0)
+
+        ev_reopened = evaluate_kid_boards(self.storage, tue)
+        bounty_reopened = ev_reopened["bonus_chores"][0]
+        self.assertIsNone(bounty_reopened["claimed_by_kid_id"])
+        self.assertIsNone(bounty_reopened["undo_expires_at"])
+
+        # Maggie can now claim and receive the 15 stars
+        await self.engine.async_complete_chore("feed_hudson", "maggie", now_local=tue)
+        self.assertEqual(self.storage.data["kids"]["maggie"]["points"], 15)
+
+        # Test TRUST_APPROVAL on an up_for_grabs chore
+        self.storage.data["chores"]["feed_hudson"]["trust_mode"] = TRUST_APPROVAL
+        await self.engine.async_uncomplete_chore("feed_hudson", "maggie", now_local=tue)
+        res_wait = await self.engine.async_complete_chore("feed_hudson", "maggie", now_local=tue)
+        self.assertEqual(res_wait["status"], STATUS_WAITING_APPROVAL)
+        self.assertEqual(self.storage.data["kids"]["maggie"]["points"], 0)
+
+        ev_wait = evaluate_kid_boards(self.storage, tue)
+        self.assertEqual(len(ev_wait["pending_approvals"]), 1)
+        self.assertEqual(ev_wait["bonus_chores"][0]["claimed_status"], STATUS_WAITING_APPROVAL)
+
+        # Canceling/unclaiming removes it from pending_approvals and reopens the bounty
+        await self.engine.async_uncomplete_chore("feed_hudson", "maggie", now_local=tue)
+        ev_after_cancel = evaluate_kid_boards(self.storage, tue)
+        self.assertEqual(len(ev_after_cancel["pending_approvals"]), 0)
+        self.assertIsNone(ev_after_cancel["bonus_chores"][0]["claimed_by_kid_id"])
 
 
 if __name__ == "__main__":

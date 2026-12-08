@@ -451,9 +451,13 @@ def evaluate_kid_boards(
         claims = bounty_claims.get(cid, [])
         claimed_by = claims[0] if claims else None
         claimed_status = None
+        claimed_completed_at = None
+        claimed_undo_expires_at = None
         if claimed_by:
             rec = (chore.get("completions") or {}).get(claimed_by, {})
             claimed_status = rec.get("status")
+            claimed_completed_at = rec.get("completed_at")
+            claimed_undo_expires_at = rec.get("undo_expires_at")
             if claimed_status == STATUS_WAITING_APPROVAL and claimed_by in kids:
                 kid_obj = kids[claimed_by]
                 pending_approvals.append(
@@ -481,7 +485,10 @@ def evaluate_kid_boards(
                 "assigned_kids": chore.get("assigned_kids") or [],
                 "claimed_by_kid_id": claimed_by,
                 "claimed_by_name": kids[claimed_by]["name"] if claimed_by in kids else None,
+                "claimed_by_avatar": kids[claimed_by].get("avatar", "🧒") if claimed_by in kids else None,
                 "claimed_status": claimed_status,
+                "completed_at": claimed_completed_at,
+                "undo_expires_at": claimed_undo_expires_at,
                 "cycle_key": ckey,
             }
         )
@@ -831,8 +838,11 @@ class PassableChoresEngine:
         week_key = eval_before["cycle"]["week_key"]
         ckey = get_chore_cycle_key(chore, cycle_date_str, week_key)
 
-        # Prevent duplicate claim on up_for_grabs
+        # Enforce eligibility and prevent duplicate claim on up_for_grabs
         if chore.get("assignment_mode") == ASSIGN_UP_FOR_GRABS:
+            eligible_kids = chore.get("assigned_kids") or []
+            if eligible_kids and kid_id not in eligible_kids:
+                raise ValueError("This child is not eligible to claim this bonus chore")
             for other_kid, rec in (chore.get("completions") or {}).items():
                 if (
                     other_kid != kid_id

@@ -2,6 +2,13 @@
 
 All notable changes to **Passable Smart Chores Engine** will be documented in this file.
 
+## [1.6.0] - 2026-12-08
+
+### Added
+- **Kid-Picker Prompt for Bonus Claims & Reward Redemptions**: Tapping **Claim** on an Up-for-Grabs bonus chore or **Redeem** in the Reward Shop now opens a "Who completed / Who is redeeming?" prompt instead of silently pre-selecting the first child, preventing accidental credits to the wrong child.
+- **Bonus Chore Timed Undo & Parent Unclaim**: Claimed bonus chores now show a timed **✓ Undo (`Ns`)** countdown (or **⏳ Undo** while waiting approval), followed by a **↺ Unclaim** button for parents/PIN-authorized users that cleanly reverses awarded stars and reopens the chore.
+- **Backend Eligibility & Undo Metadata**: `async_complete_chore` now enforces `assigned_kids` eligibility for `up_for_grabs` chores, and `bonus_chores` snapshots include `claimed_by_avatar`, `completed_at`, and `undo_expires_at`.
+
 ## [1.5.1] - 2026-12-07
 
 ### Fixed

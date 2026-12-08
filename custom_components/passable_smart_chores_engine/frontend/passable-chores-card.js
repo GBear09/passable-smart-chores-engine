@@ -6,7 +6,7 @@
  * Version 1.0.2 - Unlock Rule Edit Fix, Immediate Rule Eval & Command Center Guides
  */
 
-const CARD_VERSION = "1.5.1";
+const CARD_VERSION = "1.6.0";
 const ENGINE_DOMAIN = "passable_smart_chores_engine";
 
 const LitElement = Object.getPrototypeOf(
@@ -114,8 +114,6 @@ class PassableChoresCard extends LitElement {
       _wsData: { state: true },
       _wsError: { state: true },
       _drawerMode: { state: true },
-      _selectedRewardKidId: { state: true },
-      _selectedBountyKidId: { state: true },
       _celebratingKids: { state: true },
       _modalOpen: { state: true },
       _modalTab: { state: true },
@@ -150,6 +148,7 @@ class PassableChoresCard extends LitElement {
       _pinError: { state: true },
       _pinUnlockedUntil: { state: true },
       _confirmDialog: { state: true },
+      _kidPickerDialog: { state: true },
       _toastMsg: { state: true },
       _tickNow: { state: true },
     };
@@ -162,8 +161,6 @@ class PassableChoresCard extends LitElement {
     this._wsUnsub = null;
     this._wsSubscribing = false;
     this._drawerMode = null;
-    this._selectedRewardKidId = null;
-    this._selectedBountyKidId = null;
     this._celebratingKids = {};
     this._prevKidAllDone = {};
     this._modalOpen = false;
@@ -203,6 +200,7 @@ class PassableChoresCard extends LitElement {
     this._pinUnlockedUntil = 0;
     this._pendingProtectedFn = null;
     this._confirmDialog = null;
+    this._kidPickerDialog = null;
 
     this._toastMsg = null;
     this._tickNow = Date.now();
@@ -229,6 +227,7 @@ class PassableChoresCard extends LitElement {
     this._onKeyDown = (ev) => {
       if (ev.key === "Escape") {
         if (this._confirmDialog) this._closeConfirmDialog();
+        else if (this._kidPickerDialog) this._closeKidPickerDialog();
         else if (this._pinModalOpen) this._closePinModal();
         else if (this._modalOpen) this._closeModal();
         else if (this.config?.detail_mode === "popup" && this._drawerMode) this._closeQuickSheet();
@@ -356,7 +355,7 @@ class PassableChoresCard extends LitElement {
     };
     if (this.config.detail_mode === "popup") {
       this._drawerMode = null;
-      if (!this._modalOpen && !this._pinModalOpen && !this._confirmDialog) {
+      if (!this._modalOpen && !this._pinModalOpen && !this._confirmDialog && !this._kidPickerDialog) {
         this._unlockBackgroundScroll();
       }
     }
@@ -421,7 +420,9 @@ class PassableChoresCard extends LitElement {
     if (
       (this._modalOpen && this.config?.display_mode !== "full") ||
       (this.config?.detail_mode === "popup" && this._drawerMode) ||
-      this._pinModalOpen
+      this._pinModalOpen ||
+      this._confirmDialog ||
+      this._kidPickerDialog
     ) {
       this._attachOverlayScrollGuard();
     } else {
@@ -498,12 +499,6 @@ class PassableChoresCard extends LitElement {
       this._secSynced = true;
     }
 
-    if (!this._selectedRewardKidId && nextKids.length > 0) {
-      const firstActive = nextKids.find((k) => k.enabled) || nextKids[0];
-      this._selectedRewardKidId = firstActive.kid_id;
-      this._selectedBountyKidId = firstActive.kid_id;
-    }
-
     this._syncCountdownTimer();
   }
 
@@ -524,6 +519,11 @@ class PassableChoresCard extends LitElement {
         if (item.undo_expires_at && new Date(item.undo_expires_at).getTime() > now) {
           return true;
         }
+      }
+    }
+    for (const b of this._wsData?.bonus_chores || []) {
+      if (b.undo_expires_at && new Date(b.undo_expires_at).getTime() > now) {
+        return true;
       }
     }
     return false;
@@ -603,7 +603,7 @@ class PassableChoresCard extends LitElement {
     this._pinInput = "";
     this._pinError = null;
     this._pendingProtectedFn = null;
-    if (!this._modalOpen && !this._confirmDialog && !(this.config?.detail_mode === "popup" && this._drawerMode)) this._unlockBackgroundScroll();
+    if (!this._modalOpen && !this._confirmDialog && !this._kidPickerDialog && !(this.config?.detail_mode === "popup" && this._drawerMode)) this._unlockBackgroundScroll();
   }
 
   _openConfirmDialog({ title, message, confirmLabel = "Delete", danger = true, onConfirm }) {
@@ -614,7 +614,54 @@ class PassableChoresCard extends LitElement {
 
   _closeConfirmDialog() {
     this._confirmDialog = null;
-    if (!this._modalOpen && !this._pinModalOpen && !(this.config?.detail_mode === "popup" && this._drawerMode)) this._unlockBackgroundScroll();
+    if (!this._modalOpen && !this._pinModalOpen && !this._kidPickerDialog && !(this.config?.detail_mode === "popup" && this._drawerMode)) this._unlockBackgroundScroll();
+  }
+
+  _openBountyClaimPicker(bounty) {
+    const enabledKids = (this._wsData?.kids || []).filter((k) => k.enabled);
+    const assigned = Array.isArray(bounty.assigned_kids) ? bounty.assigned_kids : [];
+    const eligibleKids = assigned.length > 0
+      ? enabledKids.filter((k) => assigned.includes(k.kid_id))
+      : enabledKids;
+    if (eligibleKids.length === 0) {
+      this._showToast("No eligible kids available");
+      return;
+    }
+    this._fireHaptic("light");
+    this._kidPickerDialog = {
+      kind: "bounty",
+      choreId: bounty.chore_id,
+      title: bounty.name,
+      emoji: bounty.emoji || "⭐",
+      points: bounty.points || 0,
+      assignedKids: assigned,
+    };
+    this._lockBackgroundScroll();
+  }
+
+  _openRewardRedeemPicker(reward) {
+    const enabledKids = (this._wsData?.kids || []).filter((k) => k.enabled);
+    if (enabledKids.length === 0) {
+      this._showToast("No active kids available");
+      return;
+    }
+    this._fireHaptic("light");
+    this._kidPickerDialog = {
+      kind: "reward",
+      rewardId: reward.reward_id,
+      title: reward.name,
+      emoji: reward.emoji || "🎁",
+      cost: reward.cost || 0,
+      rewardType: reward.reward_type,
+    };
+    this._lockBackgroundScroll();
+  }
+
+  _closeKidPickerDialog() {
+    this._kidPickerDialog = null;
+    if (!this._modalOpen && !this._pinModalOpen && !this._confirmDialog && !(this.config?.detail_mode === "popup" && this._drawerMode)) {
+      this._unlockBackgroundScroll();
+    }
   }
 
   _lockPinSession() {
@@ -755,7 +802,7 @@ class PassableChoresCard extends LitElement {
     });
   }
 
-  async _claimBounty(choreId, kidId) {
+  async _claimBounty(choreId, kidId, kidName = null) {
     if (!kidId) {
       this._showToast("Select a kid first");
       return;
@@ -768,17 +815,42 @@ class PassableChoresCard extends LitElement {
         kid_id: kidId,
       });
       this._fireHaptic("success");
+      const who = kidName ? ` by ${kidName}` : "";
       this._showToast(
         res?.status === "waiting_approval"
-          ? "Bonus claimed — waiting parent approval"
-          : "Bonus chore claimed!"
+          ? `Bonus claimed${who} — waiting parent approval`
+          : `Bonus chore claimed${who}!`
       );
     } catch (err) {
       this._showToast(err?.message || "Could not claim bonus");
     }
   }
 
-  async _redeemReward(rewardId, kidId) {
+  _unclaimBounty(bounty) {
+    if (!this.hass || !bounty?.claimed_by_kid_id) return;
+    this._fireHaptic("light");
+    const undoLeft = this._getUndoRemainingSecs(bounty);
+    const doUnclaim = async () => {
+      try {
+        await this.hass.callWS({
+          type: `${ENGINE_DOMAIN}/uncomplete_chore`,
+          chore_id: bounty.chore_id,
+          kid_id: bounty.claimed_by_kid_id,
+        });
+        this._fireHaptic("light");
+        const who = bounty.claimed_by_name ? ` (${bounty.claimed_by_name})` : "";
+        this._showToast(`Unclaimed "${bounty.name}"${who}`);
+      } catch (err) {
+        this._showToast(err?.message || "Could not unclaim bonus");
+      }
+    };
+    if (undoLeft > 0 || bounty.claimed_status === "waiting_approval") {
+      return doUnclaim();
+    }
+    return this._runProtectedAction("approvals", doUnclaim);
+  }
+
+  async _redeemReward(rewardId, kidId, kidName = null) {
     if (!kidId) {
       this._showToast("Select a kid first");
       return;
@@ -791,10 +863,11 @@ class PassableChoresCard extends LitElement {
         kid_id: kidId,
       });
       this._fireHaptic("success");
+      const who = kidName ? ` for ${kidName}` : "";
       this._showToast(
         res?.redemption?.status === "approved"
-          ? "Reward redeemed & activated!"
-          : "Reward requested — waiting parent approval"
+          ? `Reward redeemed${who} & activated!`
+          : `Reward requested${who} — waiting parent approval`
       );
     } catch (err) {
       this._showToast(err?.message || "Could not redeem reward");
@@ -1279,13 +1352,13 @@ class PassableChoresCard extends LitElement {
       clearTimeout(this._closeQuickSheetTimer);
       this._closeQuickSheetTimer = setTimeout(() => {
         this._drawerMode = null;
-        if (!this._modalOpen && !this._pinModalOpen && !this._confirmDialog) {
+        if (!this._modalOpen && !this._pinModalOpen && !this._confirmDialog && !this._kidPickerDialog) {
           this._unlockBackgroundScroll();
         }
       }, 150);
     } else {
       this._drawerMode = null;
-      if (!this._modalOpen && !this._pinModalOpen && !this._confirmDialog) {
+      if (!this._modalOpen && !this._pinModalOpen && !this._confirmDialog && !this._kidPickerDialog) {
         this._unlockBackgroundScroll();
       }
     }
@@ -1307,20 +1380,20 @@ class PassableChoresCard extends LitElement {
   _closeModal() {
     if (!this._modalOpen) return;
     this._fireHaptic("light");
-    const overlay = this.shadowRoot?.querySelector(".popup-overlay:not(.pin-overlay):not(.quick-sheet-overlay)");
+    const overlay = this.shadowRoot?.querySelector(".popup-overlay:not(.pin-overlay):not(.quick-sheet-overlay):not(.confirm-overlay)");
     const content = overlay?.querySelector(".popup-content");
     if (overlay && content) {
       overlay.classList.add("closing");
       content.classList.add("closing");
       this._closeModalTimer = setTimeout(() => {
         this._modalOpen = false;
-        if (!this._pinModalOpen && !this._confirmDialog && !(this.config?.detail_mode === "popup" && this._drawerMode)) {
+        if (!this._pinModalOpen && !this._confirmDialog && !this._kidPickerDialog && !(this.config?.detail_mode === "popup" && this._drawerMode)) {
           this._unlockBackgroundScroll();
         }
       }, 150);
     } else {
       this._modalOpen = false;
-      if (!this._pinModalOpen && !this._confirmDialog && !(this.config?.detail_mode === "popup" && this._drawerMode)) {
+      if (!this._pinModalOpen && !this._confirmDialog && !this._kidPickerDialog && !(this.config?.detail_mode === "popup" && this._drawerMode)) {
         this._unlockBackgroundScroll();
       }
     }
@@ -1868,11 +1941,8 @@ class PassableChoresCard extends LitElement {
                         <button
                           type="button"
                           class="kid-badge stars clickable"
-                          @click=${() => {
-                            this._selectedRewardKidId = kid.kid_id;
-                            this._toggleDrawer("rewards");
-                          }}
-                          title="Tap to open ${kid.name}'s Rewards"
+                          @click=${() => this._toggleDrawer("rewards")}
+                          title="Tap to open Reward Shop"
                         >⭐ ${kid.points}</button>
                       `
                     : ""}
@@ -2126,7 +2196,6 @@ class PassableChoresCard extends LitElement {
 
     if (this._drawerMode === "bounties") {
       const bounties = this._wsData?.bonus_chores || [];
-      const kids = (this._wsData?.kids || []).filter((k) => k.enabled);
       return html`
         <div class="${wrapClass}">
           ${inPopup
@@ -2139,49 +2208,67 @@ class PassableChoresCard extends LitElement {
                   </button>
                 </div>
               `}
-          ${kids.length > 0
-            ? html`
-                <div class="kid-selector-pills">
-                  <span class="selector-label">Claim as:</span>
-                  ${kids.map(
-                    (k) => html`
-                      <button
-                        type="button"
-                        class="kid-pick-pill ${this._selectedBountyKidId === k.kid_id ? "active" : ""}"
-                        style="--kid-accent:${k.accent_color};"
-                        @click=${() => (this._selectedBountyKidId = k.kid_id)}
-                      >${this._renderInlineAvatar(k.avatar, k.name, 16)} ${k.name}</button>
-                    `
-                  )}
-                </div>
-              `
-            : ""}
           <div class="drawer-list thin-scroll">
-            ${bounties.map(
-              (b) => html`
-                <div class="drawer-row">
-                  <div class="drawer-row-left">
-                    <span class="drawer-emoji">${b.emoji}</span>
-                    <div>
-                      <div class="drawer-row-title">${b.name}</div>
-                      <div class="drawer-row-sub">
-                        +${b.points} ⭐
-                        ${b.claimed_by_name ? ` · Claimed by ${b.claimed_by_name}` : " · Open"}
+            ${bounties.length === 0
+              ? html`<div class="drawer-empty">No bonus chores available today.</div>`
+              : bounties.map((b) => {
+                  const undoLeft = this._getUndoRemainingSecs(b);
+                  const isWaiting = b.claimed_status === "waiting_approval";
+                  return html`
+                    <div class="drawer-row">
+                      <div class="drawer-row-left">
+                        <span class="drawer-emoji">${b.emoji}</span>
+                        <div>
+                          <div class="drawer-row-title">${b.name}</div>
+                          <div class="drawer-row-sub">
+                            +${b.points} ⭐
+                            ${b.claimed_by_kid_id
+                              ? isWaiting
+                                ? ` · Waiting approval (${b.claimed_by_name})`
+                                : ` · Claimed by ${b.claimed_by_name}`
+                              : " · Open"}
+                          </div>
+                        </div>
                       </div>
+                      ${!b.claimed_by_kid_id
+                        ? html`
+                            <button
+                              type="button"
+                              class="quick-chip sky"
+                              @click=${() => this._openBountyClaimPicker(b)}
+                            >Claim +${b.points} ⭐</button>
+                          `
+                        : isWaiting
+                          ? html`
+                              <button
+                                type="button"
+                                class="quick-chip amber"
+                                @click=${() => this._unclaimBounty(b)}
+                                title="Tap to cancel claim"
+                              >⏳ Undo</button>
+                            `
+                          : undoLeft > 0
+                            ? html`
+                                <button
+                                  type="button"
+                                  class="quick-chip green"
+                                  @click=${() => this._unclaimBounty(b)}
+                                  title="Tap within ${undoLeft}s to undo"
+                                >✓ Undo (${undoLeft}s)</button>
+                              `
+                            : this._canApproveOnCard()
+                              ? html`
+                                  <button
+                                    type="button"
+                                    class="quick-chip"
+                                    @click=${() => this._unclaimBounty(b)}
+                                    title="Unclaim and reverse stars"
+                                  >↺ Unclaim</button>
+                                `
+                              : html`<span class="meta-pill done">Claimed</span>`}
                     </div>
-                  </div>
-                  ${b.claimed_by_kid_id
-                    ? html`<span class="meta-pill done">Claimed</span>`
-                    : html`
-                        <button
-                          type="button"
-                          class="quick-chip sky"
-                          @click=${() => this._claimBounty(b.chore_id, this._selectedBountyKidId)}
-                        >Claim +${b.points} ⭐</button>
-                      `}
-                </div>
-              `
-            )}
+                  `;
+                })}
           </div>
         </div>
       `;
@@ -2190,7 +2277,6 @@ class PassableChoresCard extends LitElement {
     if (this._drawerMode === "rewards") {
       const rewards = (this._wsData?.rewards || []).filter((r) => r.enabled !== false);
       const kids = (this._wsData?.kids || []).filter((k) => k.enabled);
-      const activeKid = kids.find((k) => k.kid_id === this._selectedRewardKidId) || kids[0];
       return html`
         <div class="${wrapClass}">
           ${inPopup
@@ -2203,27 +2289,11 @@ class PassableChoresCard extends LitElement {
                   </button>
                 </div>
               `}
-          ${kids.length > 0
-            ? html`
-                <div class="kid-selector-pills">
-                  ${kids.map(
-                    (k) => html`
-                      <button
-                        type="button"
-                        class="kid-pick-pill ${activeKid?.kid_id === k.kid_id ? "active" : ""}"
-                        style="--kid-accent:${k.accent_color};"
-                        @click=${() => (this._selectedRewardKidId = k.kid_id)}
-                      >${this._renderInlineAvatar(k.avatar, k.name, 16)} ${k.name} (${k.points} ⭐)</button>
-                    `
-                  )}
-                </div>
-              `
-            : ""}
           <div class="drawer-list thin-scroll">
             ${rewards.length === 0
               ? html`<div class="drawer-empty">No rewards configured yet.</div>`
               : rewards.map((rw) => {
-                  const canAfford = activeKid && activeKid.points >= rw.cost;
+                  const anyCanAfford = kids.some((k) => (k.points ?? 0) >= rw.cost);
                   return html`
                     <div class="drawer-row">
                       <div class="drawer-row-left">
@@ -2235,9 +2305,10 @@ class PassableChoresCard extends LitElement {
                       </div>
                       <button
                         type="button"
-                        class="quick-chip ${canAfford ? "green" : ""}"
-                        ?disabled=${!canAfford}
-                        @click=${() => this._redeemReward(rw.reward_id, activeKid?.kid_id)}
+                        class="quick-chip ${anyCanAfford ? "green" : ""}"
+                        ?disabled=${!anyCanAfford || kids.length === 0}
+                        title=${anyCanAfford ? "Choose who is redeeming this reward" : "No child has enough stars yet"}
+                        @click=${() => this._openRewardRedeemPicker(rw)}
                       >Redeem</button>
                     </div>
                   `;
@@ -3916,6 +3987,84 @@ class PassableChoresCard extends LitElement {
     `;
   }
 
+  _renderKidPickerDialog() {
+    const d = this._kidPickerDialog;
+    if (!d) return "";
+    const enabledKids = (this._wsData?.kids || []).filter((k) => k.enabled);
+    const isBounty = d.kind === "bounty";
+    const eligibleKids = isBounty && Array.isArray(d.assignedKids) && d.assignedKids.length > 0
+      ? enabledKids.filter((k) => d.assignedKids.includes(k.kid_id))
+      : enabledKids;
+
+    const titleText = isBounty
+      ? `${d.emoji} Who completed "${d.title}"?`
+      : `${d.emoji} Who is redeeming "${d.title}"?`;
+    const subText = isBounty
+      ? `Tap a name to claim +${d.points} ⭐`
+      : `Costs ${d.cost} ⭐ · Tap a name to redeem`;
+
+    return html`
+      <div class="popup-overlay confirm-overlay kid-picker-overlay" @click=${() => this._closeKidPickerDialog()}>
+        <div
+          class="m3-confirm-dialog m3-kid-picker-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="m3-kid-picker-title"
+          aria-describedby="m3-kid-picker-body"
+          @click=${(ev) => ev.stopPropagation()}
+        >
+          <h3 id="m3-kid-picker-title" class="m3-confirm-title">${titleText}</h3>
+          <p id="m3-kid-picker-body" class="m3-confirm-body">${subText}</p>
+          <div class="kid-picker-list thin-scroll">
+            ${eligibleKids.map((k) => {
+              const pts = k.points ?? 0;
+              const canAfford = isBounty || pts >= d.cost;
+              const shortfall = Math.max(0, (d.cost || 0) - pts);
+              return html`
+                <button
+                  type="button"
+                  class="kid-picker-btn"
+                  style="--kid-accent:${k.accent_color || "var(--m3-primary)"};"
+                  ?disabled=${!canAfford}
+                  @click=${() => {
+                    this._closeKidPickerDialog();
+                    if (isBounty) {
+                      this._claimBounty(d.choreId, k.kid_id, k.name);
+                    } else {
+                      this._redeemReward(d.rewardId, k.kid_id, k.name);
+                    }
+                  }}
+                >
+                  <div class="kid-picker-left">
+                    ${this._renderAvatar(k, 34)}
+                    <span class="kid-picker-name">${k.name}</span>
+                  </div>
+                  <span class="kid-picker-meta ${canAfford ? "" : "shortfall"}">
+                    ${isBounty
+                      ? `+${d.points} ⭐`
+                      : canAfford
+                        ? `${pts} ⭐`
+                        : `Needs ${shortfall} more ⭐`}
+                  </span>
+                </button>
+              `;
+            })}
+          </div>
+          <div class="m3-confirm-actions">
+            <button
+              type="button"
+              class="m3-btn-text"
+              @click=${() => {
+                this._fireHaptic("light");
+                this._closeKidPickerDialog();
+              }}
+            >Cancel</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   // =========================================================================
   // MAIN RENDER
   // =========================================================================
@@ -4002,6 +4151,7 @@ class PassableChoresCard extends LitElement {
         ${this._renderModal()}
         ${this._renderPinModal()}
         ${this._renderConfirmDialog()}
+        ${this._renderKidPickerDialog()}
       </ha-card>
     `;
   }
@@ -4822,6 +4972,76 @@ class PassableChoresCard extends LitElement {
         color: #ffffff;
       }
       .m3-btn-filled:active { border-radius: var(--m3-radius-sm); transform: scale(0.96); }
+
+      .m3-kid-picker-dialog { max-width: 380px; }
+      .kid-picker-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 55vh;
+        overflow-y: auto;
+        padding: 2px;
+      }
+      .kid-picker-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+        min-height: 52px;
+        padding: 8px 14px;
+        border-radius: var(--m3-radius-md, 16px);
+        background: var(--m3-surface);
+        border: 1.5px solid color-mix(in srgb, var(--kid-accent, var(--m3-primary)) 32%, var(--m3-outline-variant));
+        color: var(--m3-on-surface);
+        font-family: inherit;
+        cursor: pointer;
+        text-align: left;
+        transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast), background var(--m3-effects-fast);
+      }
+      .kid-picker-btn:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--kid-accent, var(--m3-primary)) 12%, var(--m3-surface));
+      }
+      .kid-picker-btn:active:not(:disabled) {
+        border-radius: var(--m3-radius-sm);
+        transform: scale(0.98);
+      }
+      .kid-picker-btn:focus-visible {
+        outline: 2px solid var(--m3-primary);
+        outline-offset: 2px;
+      }
+      .kid-picker-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .kid-picker-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .kid-picker-name {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--m3-on-surface);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .kid-picker-meta {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--m3-primary);
+        background: color-mix(in srgb, var(--m3-primary) 12%, transparent);
+        padding: 4px 10px;
+        border-radius: var(--m3-radius-full);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .kid-picker-meta.shortfall {
+        color: var(--m3-on-surface-variant);
+        background: var(--m3-surface-highest);
+      }
 
       @media (max-width: 768px) {
         .popup-overlay:not(.confirm-overlay) { align-items: flex-end; padding: 0; }
