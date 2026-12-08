@@ -6,7 +6,7 @@
  * Version 1.0.2 - Unlock Rule Edit Fix, Immediate Rule Eval & Command Center Guides
  */
 
-const CARD_VERSION = "1.4.0";
+const CARD_VERSION = "1.5.0";
 const ENGINE_DOMAIN = "passable_smart_chores_engine";
 
 const LitElement = Object.getPrototypeOf(
@@ -43,7 +43,7 @@ const MODAL_TABS = [
 const DAYS_LIST = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const DAYS_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
 
-const KID_AVATAR_PRESETS = ["👧", "👦", "🧒", "👶", "🦄", "🦖", "🚀", "⚽", "🎨", "🐱"];
+const KID_AVATAR_PRESETS = ["ðŸ‘§", "ðŸ‘¦", "ðŸ§’", "ðŸ‘¶", "ðŸ¦„", "ðŸ¦–", "ðŸš€", "âš½", "ðŸŽ¨", "ðŸ±"];
 const KID_COLOR_PRESETS = [
   "#8E24AA",
   "#039BE5",
@@ -56,21 +56,21 @@ const KID_COLOR_PRESETS = [
 ];
 
 const CHORE_EMOJI_PRESETS = [
-  "🛏️", "🪥", "🧹", "🐕", "🍽️", "🎒", "🧺", "🗑️", "📚", "🧸", "🧼", "🫧", "🌱", "🎹", "🚿", "🥣",
+  "ðŸ›ï¸", "ðŸª¥", "ðŸ§¹", "ðŸ•", "ðŸ½ï¸", "ðŸŽ’", "ðŸ§º", "ðŸ—‘ï¸", "ðŸ“š", "ðŸ§¸", "ðŸ§¼", "ðŸ«§", "ðŸŒ±", "ðŸŽ¹", "ðŸš¿", "ðŸ¥£",
 ];
 
 const CHORE_STARTER_TEMPLATES = [
-  { name: "Make Bed", emoji: "🛏️", tier: "required", schedule_type: "daily", assignment_mode: "each", points: 5 },
-  { name: "Brush Teeth", emoji: "🪥", tier: "required", schedule_type: "daily", assignment_mode: "each", points: 5 },
-  { name: "Pack Backpack", emoji: "🎒", tier: "required", schedule_type: "school_days", assignment_mode: "each", points: 5 },
-  { name: "Clear Dishes", emoji: "🍽️", tier: "required", schedule_type: "daily", assignment_mode: "each", points: 5 },
-  { name: "Clean Room", emoji: "🧹", tier: "required", schedule_type: "weekly", assignment_mode: "each", points: 15 },
-  { name: "Feed Pet", emoji: "🐕", tier: "required", schedule_type: "daily", assignment_mode: "rotate_weekly", points: 10 },
-  { name: "Put Away Laundry", emoji: "🧺", tier: "required", schedule_type: "weekends", assignment_mode: "each", points: 10 },
-  { name: "Vacuum Playroom", emoji: "🫧", tier: "bonus", schedule_type: "daily", assignment_mode: "up_for_grabs", points: 20 },
+  { name: "Make Bed", emoji: "ðŸ›ï¸", tier: "required", schedule_type: "daily", assignment_mode: "each", points: 5 },
+  { name: "Brush Teeth", emoji: "ðŸª¥", tier: "required", schedule_type: "daily", assignment_mode: "each", points: 5 },
+  { name: "Pack Backpack", emoji: "ðŸŽ’", tier: "required", schedule_type: "school_days", assignment_mode: "each", points: 5 },
+  { name: "Clear Dishes", emoji: "ðŸ½ï¸", tier: "required", schedule_type: "daily", assignment_mode: "each", points: 5 },
+  { name: "Clean Room", emoji: "ðŸ§¹", tier: "required", schedule_type: "weekly", assignment_mode: "each", points: 15 },
+  { name: "Feed Pet", emoji: "ðŸ•", tier: "required", schedule_type: "daily", assignment_mode: "rotate_weekly", points: 10 },
+  { name: "Put Away Laundry", emoji: "ðŸ§º", tier: "required", schedule_type: "weekends", assignment_mode: "each", points: 10 },
+  { name: "Vacuum Playroom", emoji: "ðŸ«§", tier: "bonus", schedule_type: "daily", assignment_mode: "up_for_grabs", points: 20 },
 ];
 
-const REWARD_EMOJI_PRESETS = ["📺", "🎮", "🍦", "🎬", "💵", "🍕", "⏰", "🎉"];
+const REWARD_EMOJI_PRESETS = ["ðŸ“º", "ðŸŽ®", "ðŸ¦", "ðŸŽ¬", "ðŸ’µ", "ðŸ•", "â°", "ðŸŽ‰"];
 
 function hexToRgba(hex, alpha) {
   const clean = String(hex || "#039BE5").replace("#", "").trim();
@@ -240,7 +240,7 @@ class PassableChoresCard extends LitElement {
     return {
       kid_id: null,
       name: "",
-      avatar: "👧",
+      avatar: "ðŸ‘§",
       accent_color: "#8E24AA",
       enabled: true,
       trust_mode: "inherit",
@@ -251,7 +251,7 @@ class PassableChoresCard extends LitElement {
     return {
       chore_id: null,
       name: "",
-      emoji: "🧹",
+      emoji: "ðŸ§¹",
       image: "",
       enabled: true,
       tier: "required",
@@ -288,7 +288,7 @@ class PassableChoresCard extends LitElement {
     return {
       reward_id: null,
       name: "",
-      emoji: "🎁",
+      emoji: "ðŸŽ",
       cost: 50,
       reward_type: "parent_fulfilled",
       auto_approve: false,
@@ -347,6 +347,9 @@ class PassableChoresCard extends LitElement {
       ...config,
       tile_columns: tileColumns,
       detail_mode: config.detail_mode === "popup" ? "popup" : "expand",
+      alert_layout: ["auto", "strip", "compact", "badge"].includes(String(config.alert_layout || "auto").toLowerCase())
+        ? String(config.alert_layout || "auto").toLowerCase()
+        : "auto",
       admin_visibility: adminVisibility,
       admin_users: Array.isArray(config.admin_users) ? config.admin_users : [],
       hide_admin_setup: adminVisibility === "hidden",
@@ -357,6 +360,12 @@ class PassableChoresCard extends LitElement {
         this._unlockBackgroundScroll();
       }
     }
+  }
+
+  _resolveAlertLayout() {
+    const mode = String(this.config?.alert_layout || "auto").toLowerCase();
+    if (mode === "strip" || mode === "compact" || mode === "badge") return mode;
+    return this.config?.detail_mode === "popup" ? "compact" : "strip";
   }
 
   getCardSize() {
@@ -615,7 +624,7 @@ class PassableChoresCard extends LitElement {
 
   async _submitPinModal() {
     if (!this._pinInput || this._pinInput.length < 4) {
-      this._pinError = "Enter 4–6 digits";
+      this._pinError = "Enter 4â€“6 digits";
       return;
     }
     try {
@@ -658,7 +667,7 @@ class PassableChoresCard extends LitElement {
         });
         this._fireHaptic("success");
         if (res?.status === "waiting_approval") {
-          this._showToast(`Sent to parents for approval ⏳`);
+          this._showToast(`Sent to parents for approval â³`);
         }
       } catch (err) {
         this._showToast(err?.message || "Could not complete chore");
@@ -761,7 +770,7 @@ class PassableChoresCard extends LitElement {
       this._fireHaptic("success");
       this._showToast(
         res?.status === "waiting_approval"
-          ? "Bonus claimed — waiting parent approval"
+          ? "Bonus claimed â€” waiting parent approval"
           : "Bonus chore claimed!"
       );
     } catch (err) {
@@ -785,7 +794,7 @@ class PassableChoresCard extends LitElement {
       this._showToast(
         res?.redemption?.status === "approved"
           ? "Reward redeemed & activated!"
-          : "Reward requested — waiting parent approval"
+          : "Reward requested â€” waiting parent approval"
       );
     } catch (err) {
       this._showToast(err?.message || "Could not redeem reward");
@@ -818,7 +827,7 @@ class PassableChoresCard extends LitElement {
           reason: delta > 0 ? "Parent Star Bonus" : "Parent Star Deduction",
         });
         this._fireHaptic("light");
-        this._showToast(`${delta > 0 ? "+" : ""}${delta} ⭐ updated`);
+        this._showToast(`${delta > 0 ? "+" : ""}${delta} â­ updated`);
       } catch (err) {
         this._showToast(err?.message || "Failed to adjust stars");
       }
@@ -840,7 +849,7 @@ class PassableChoresCard extends LitElement {
           type: `${ENGINE_DOMAIN}/save_kid`,
           kid_id: this._kidDraft.kid_id,
           name: this._kidDraft.name.trim(),
-          avatar: this._kidDraft.avatar || "🧒",
+          avatar: this._kidDraft.avatar || "ðŸ§’",
           accent_color: this._kidDraft.accent_color || "#039BE5",
           enabled: this._kidDraft.enabled !== false,
           trust_mode: this._kidDraft.trust_mode || "inherit",
@@ -925,7 +934,7 @@ class PassableChoresCard extends LitElement {
         this._kidDraft = { ...this._kidDraft, avatar: res.url };
         this._kidCustomAvatar = false;
         this._fireHaptic("success");
-        this._showToast("Avatar photo uploaded — tap Save to apply");
+        this._showToast("Avatar photo uploaded â€” tap Save to apply");
       }
     } catch (err) {
       this._showToast(err?.message || "Could not upload avatar image");
@@ -997,7 +1006,7 @@ class PassableChoresCard extends LitElement {
           type: `${ENGINE_DOMAIN}/save_chore`,
           chore_id: d.chore_id,
           name: d.name.trim(),
-          emoji: d.emoji || "🧹",
+          emoji: d.emoji || "ðŸ§¹",
           image: d.image ? d.image.trim() : null,
           enabled: d.enabled !== false,
           tier: d.tier || "required",
@@ -1141,7 +1150,7 @@ class PassableChoresCard extends LitElement {
           type: `${ENGINE_DOMAIN}/save_reward`,
           reward_id: d.reward_id,
           name: d.name.trim(),
-          emoji: d.emoji || "🎁",
+          emoji: d.emoji || "ðŸŽ",
           cost: Number(d.cost) || 25,
           reward_type: d.reward_type || "parent_fulfilled",
           auto_approve: d.reward_type === "smart_action" ? d.auto_approve !== false : false,
@@ -1558,91 +1567,143 @@ class PassableChoresCard extends LitElement {
         : metrics.totalReq === 0
           ? "No Required Chores"
           : metrics.allDone
-            ? `All ${metrics.doneReq}/${metrics.totalReq} Done 🎉`
+            ? `All ${metrics.doneReq}/${metrics.totalReq} Done ðŸŽ‰`
             : `${metrics.doneReq}/${metrics.totalReq} Done`;
+
+    const alertLayout = this._resolveAlertLayout();
+    const summaryAlerts = [];
+    if (metrics.pendingCount > 0 && this._canApproveOnCard()) {
+      summaryAlerts.push({
+        severity: 2,
+        cls: "warning",
+        label: `â³ ${metrics.pendingCount} Approve`,
+        shortLabel: `â³ ${metrics.pendingCount}`,
+        title: `${metrics.pendingCount} pending approval${metrics.pendingCount === 1 ? "" : "s"} â€” tap to review`,
+        onClick: () => this._toggleDrawer("approvals"),
+      });
+    }
+    if (metrics.openBounties > 0) {
+      summaryAlerts.push({
+        severity: 1,
+        cls: "info",
+        label: `â­ ${metrics.openBounties} Bonus`,
+        shortLabel: `â­ ${metrics.openBounties}`,
+        title: `${metrics.openBounties} open bonus chore${metrics.openBounties === 1 ? "" : "s"}`,
+        onClick: () => this._toggleDrawer("bounties"),
+      });
+    }
+    if (cycle.is_no_school_override) {
+      summaryAlerts.push({
+        severity: 1,
+        cls: "info",
+        label: "No School",
+        shortLabel: "No Sch",
+        title: "No School schedule override active",
+      });
+    }
+    summaryAlerts.sort((a, b) => b.severity - a.severity);
+    const topAlert = summaryAlerts[0] || null;
+    const badgeCls = topAlert ? (topAlert.cls === "warning" ? "warning" : "info") : "neutral";
+    const badgeTitle = summaryAlerts.map((a) => a.label).join(" â€¢ ");
+    const badgeText = summaryAlerts.length > 1 ? String(summaryAlerts.length) : "!";
+
+    const renderSummaryAlertChip = (a, extraCls = "", useShort = false) => a.onClick
+      ? html`
+          <button
+            type="button"
+            class="zone-inline-chip ${a.cls} clickable ${extraCls}"
+            @click=${a.onClick}
+            title="${a.title}"
+          >
+            ${useShort ? a.shortLabel : a.label}
+          </button>
+        `
+      : html`
+          <span class="zone-inline-chip ${a.cls} ${extraCls}" title="${a.title}">
+            ${useShort ? a.shortLabel : a.label}
+          </span>
+        `;
 
     return html`
       <div class="chores-summary-strip ${toneClass}">
-        <div class="summary-strip-left">
-          <span class="summary-status-dot ${toneClass}"></span>
-          <span class="strip-active-pill ${toneClass}">${pillLabel}</span>
-          ${cycle.is_no_school_override
-            ? html`<span class="zone-inline-chip info">No School</span>`
-            : ""}
-          ${metrics.rulesTotal > 0
-            ? html`
-                <span class="zone-inline-chip ${metrics.unlockedRules > 0 ? "success" : "neutral"}">
-                  <ha-icon icon="${metrics.unlockedRules > 0 ? "mdi:television-play" : "mdi:television-lock"}" style="--mdc-icon-size:12px;"></ha-icon>
-                  <span>${metrics.unlockedRules}/${metrics.rulesTotal} Unlocked</span>
-                </span>
-              `
-            : ""}
+        <div class="summary-strip-main">
+          <div class="summary-strip-left">
+            <span class="summary-status-dot ${toneClass}"></span>
+            <span class="strip-active-pill ${toneClass}">${pillLabel}</span>
+            ${metrics.rulesTotal > 0
+              ? html`
+                  <span class="zone-inline-chip ${metrics.unlockedRules > 0 ? "success" : "neutral"}">
+                    <ha-icon icon="${metrics.unlockedRules > 0 ? "mdi:television-play" : "mdi:television-lock"}" style="--mdc-icon-size:12px;"></ha-icon>
+                    <span>${metrics.unlockedRules}/${metrics.rulesTotal}</span>
+                    <span class="strip-secondary-metric">Unlocked</span>
+                  </span>
+                `
+              : ""}
+          </div>
+
+          <div class="summary-strip-right">
+            ${alertLayout === "compact" && topAlert
+              ? html`
+                  ${renderSummaryAlertChip(topAlert, "compact-inline", true)}
+                  ${summaryAlerts.length > 1
+                    ? html`<span class="zone-inline-chip neutral compact-inline" title="${badgeTitle}">+${summaryAlerts.length - 1}</span>`
+                    : ""}
+                `
+              : ""}
+
+            ${this._isPinSessionUnlocked()
+              ? html`
+                  <button
+                    type="button"
+                    class="icon-circle-btn pin-unlocked"
+                    @click=${() => this._lockPinSession()}
+                    title="Parent session unlocked â€” tap to lock"
+                  >
+                    <ha-icon icon="mdi:lock-open-check-outline" style="--mdc-icon-size:15px;"></ha-icon>
+                  </button>
+                `
+              : ""}
+
+            ${gamified && settings.rewards_enabled !== false && (this._wsData?.rewards || []).length > 0
+              ? html`
+                  <button
+                    type="button"
+                    class="icon-circle-btn ${this._drawerMode === "rewards" ? "active" : ""}"
+                    @click=${() => this._toggleDrawer("rewards")}
+                    title="Reward Shop"
+                  >
+                    <ha-icon icon="mdi:gift-outline" style="--mdc-icon-size:16px;"></ha-icon>
+                  </button>
+                `
+              : ""}
+
+            ${this._canViewAdminControls()
+              ? html`
+                  <button
+                    type="button"
+                    class="icon-circle-btn badge-anchor"
+                    @click=${() => this._openModal("chores")}
+                    title="${summaryAlerts.length > 0 ? `Open Chores Command Center (${badgeTitle})` : "Open Chores Command Center"}"
+                  >
+                    <ha-icon icon="mdi:tune-variant" style="--mdc-icon-size:16px;"></ha-icon>
+                    ${topAlert && alertLayout === "badge"
+                      ? html`<span class="icon-corner-badge ${badgeCls}" title="${badgeTitle}">${badgeText}</span>`
+                      : topAlert && alertLayout === "compact"
+                      ? html`<span class="icon-corner-badge narrow-fallback ${badgeCls}" title="${badgeTitle}">${badgeText}</span>`
+                      : ""}
+                  </button>
+                `
+              : ""}
+          </div>
         </div>
 
-        <div class="summary-strip-right">
-          ${this._isPinSessionUnlocked()
-            ? html`
-                <button
-                  type="button"
-                  class="icon-circle-btn pin-unlocked"
-                  @click=${() => this._lockPinSession()}
-                  title="Parent session unlocked — tap to lock"
-                >
-                  <ha-icon icon="mdi:lock-open-check-outline" style="--mdc-icon-size:15px;"></ha-icon>
-                </button>
-              `
-            : ""}
-
-          ${metrics.pendingCount > 0 && this._canApproveOnCard()
-            ? html`
-                <button
-                  type="button"
-                  class="zone-inline-chip warning clickable"
-                  @click=${() => this._toggleDrawer("approvals")}
-                >
-                  ⏳ ${metrics.pendingCount} Approve
-                </button>
-              `
-            : ""}
-
-          ${metrics.openBounties > 0
-            ? html`
-                <button
-                  type="button"
-                  class="zone-inline-chip info clickable"
-                  @click=${() => this._toggleDrawer("bounties")}
-                >
-                  ⭐ ${metrics.openBounties} Bonus
-                </button>
-              `
-            : ""}
-
-          ${gamified && settings.rewards_enabled !== false && (this._wsData?.rewards || []).length > 0
-            ? html`
-                <button
-                  type="button"
-                  class="icon-circle-btn ${this._drawerMode === "rewards" ? "active" : ""}"
-                  @click=${() => this._toggleDrawer("rewards")}
-                  title="Reward Shop"
-                >
-                  <ha-icon icon="mdi:gift-outline" style="--mdc-icon-size:16px;"></ha-icon>
-                </button>
-              `
-            : ""}
-
-          ${this._canViewAdminControls()
-            ? html`
-                <button
-                  type="button"
-                  class="icon-circle-btn"
-                  @click=${() => this._openModal("chores")}
-                  title="Open Chores Command Center"
-                >
-                  <ha-icon icon="mdi:tune-variant" style="--mdc-icon-size:16px;"></ha-icon>
-                </button>
-              `
-            : ""}
-        </div>
+        ${alertLayout === "strip" && summaryAlerts.length > 0
+          ? html`
+              <div class="summary-alert-substrip">
+                ${summaryAlerts.map((a) => renderSummaryAlertChip(a))}
+              </div>
+            `
+          : ""}
       </div>
     `;
   }
@@ -1656,7 +1717,7 @@ class PassableChoresCard extends LitElement {
     if (this._isAvatarUrl(av)) {
       return html`<img class="inline-avatar-img" src="${av}" alt="${name}" style="width:${size}px;height:${size}px;" />`;
     }
-    return av || "🧒";
+    return av || "ðŸ§’";
   }
 
   _avatarTextPrefix(av) {
@@ -1665,7 +1726,7 @@ class PassableChoresCard extends LitElement {
   }
 
   _renderAvatar(kid, size = 34) {
-    const av = kid.avatar || "🧒";
+    const av = kid.avatar || "ðŸ§’";
     const isUrl = this._isAvatarUrl(av);
     return html`
       <div
@@ -1698,16 +1759,16 @@ class PassableChoresCard extends LitElement {
         <div class="chore-tile-visual">
           ${item.image
             ? html`<img class="chore-img" src="${item.image}" alt="${item.name}" />`
-            : html`<span class="chore-emoji">${item.emoji || "🧹"}</span>`}
+            : html`<span class="chore-emoji">${item.emoji || "ðŸ§¹"}</span>`}
         </div>
 
         <div class="chore-tile-body">
           <div class="chore-tile-name">${item.name}</div>
           <div class="chore-tile-meta">
             ${isWaiting
-              ? html`<span class="meta-pill waiting">⏳ Waiting</span>`
+              ? html`<span class="meta-pill waiting">â³ Waiting</span>`
               : isDone
-                ? html`<span class="meta-pill done">${undoLeft > 0 ? `✓ Undo (${undoLeft}s)` : "✓ Done"}</span>`
+                ? html`<span class="meta-pill done">${undoLeft > 0 ? `âœ“ Undo (${undoLeft}s)` : "âœ“ Done"}</span>`
                 : html`
                     ${item.due_label && !item.is_due_today_for_unlock
                       ? html`<span class="meta-pill neutral">${item.due_label}</span>`
@@ -1715,10 +1776,10 @@ class PassableChoresCard extends LitElement {
                         ? html`<span class="meta-pill due">Required Today</span>`
                         : ""}
                     ${item.is_rotation_turn
-                      ? html`<span class="meta-pill turn">🔄 Turn</span>`
+                      ? html`<span class="meta-pill turn">ðŸ”„ Turn</span>`
                       : ""}
                     ${showPoints
-                      ? html`<span class="meta-pill stars">+${item.points} ⭐</span>`
+                      ? html`<span class="meta-pill stars">+${item.points} â­</span>`
                       : ""}
                   `}
           </div>
@@ -1734,13 +1795,13 @@ class PassableChoresCard extends LitElement {
                       class="mini-approve-btn ok"
                       @click=${(ev) => this._approveChore(item.chore_id, kid.kid_id, ev)}
                       title="Approve chore"
-                    >✓</button>
+                    >âœ“</button>
                     <button
                       type="button"
                       class="mini-approve-btn no"
                       @click=${(ev) => this._rejectChore(item.chore_id, kid.kid_id, ev)}
                       title="Send back (Try Again)"
-                    >↺</button>
+                    >â†º</button>
                   </div>
                 `
               : html`
@@ -1779,7 +1840,7 @@ class PassableChoresCard extends LitElement {
               ${celebrating
                 ? html`
                     <div class="confetti-layer" aria-hidden="true">
-                      <span>🎉</span><span>⭐</span><span>✨</span><span>🎊</span><span>🌟</span>
+                      <span>ðŸŽ‰</span><span>â­</span><span>âœ¨</span><span>ðŸŽŠ</span><span>ðŸŒŸ</span>
                     </div>
                   `
                 : ""}
@@ -1790,7 +1851,7 @@ class PassableChoresCard extends LitElement {
                     <div class="kid-col-name">${kid.name}</div>
                     <div class="kid-col-sub">
                       ${kid.is_all_done_today
-                        ? html`<span class="done-text">All Done! 🎉</span>`
+                        ? html`<span class="done-text">All Done! ðŸŽ‰</span>`
                         : kid.required_due_total > 0
                           ? html`<span>${kid.required_due_completed}/${kid.required_due_total} required</span>`
                           : html`<span>${kid.visible_completed}/${kid.visible_total} optional</span>`}
@@ -1800,7 +1861,7 @@ class PassableChoresCard extends LitElement {
 
                 <div class="kid-col-badges">
                   ${showStreaks && kid.streak_current > 0
-                    ? html`<span class="kid-badge fire" title="Current streak">🔥 ${kid.streak_current}</span>`
+                    ? html`<span class="kid-badge fire" title="Current streak">ðŸ”¥ ${kid.streak_current}</span>`
                     : ""}
                   ${showPoints
                     ? html`
@@ -1812,7 +1873,7 @@ class PassableChoresCard extends LitElement {
                             this._toggleDrawer("rewards");
                           }}
                           title="Tap to open ${kid.name}'s Rewards"
-                        >⭐ ${kid.points}</button>
+                        >â­ ${kid.points}</button>
                       `
                     : ""}
                 </div>
@@ -1866,7 +1927,7 @@ class PassableChoresCard extends LitElement {
                     <div class="tile-name">${kid.name}</div>
                     <div class="tile-sub">
                       ${kid.is_all_done_today
-                        ? "All Done! 🎉"
+                        ? "All Done! ðŸŽ‰"
                         : kid.required_due_total > 0
                           ? `${kid.required_due_completed}/${kid.required_due_total} required`
                           : `${kid.visible_completed}/${kid.visible_total} optional`}
@@ -1881,10 +1942,10 @@ class PassableChoresCard extends LitElement {
                 ? html`
                     <div class="tile-metrics">
                       ${showPoints
-                        ? html`<span class="tile-metric-chip stars ${(kid.points || 0) > 0 ? "active" : ""}" title="Stars earned">⭐ ${kid.points ?? 0}</span>`
+                        ? html`<span class="tile-metric-chip stars ${(kid.points || 0) > 0 ? "active" : ""}" title="Stars earned">â­ ${kid.points ?? 0}</span>`
                         : ""}
                       ${showStreaks
-                        ? html`<span class="tile-metric-chip streak ${(kid.streak_current || 0) > 0 ? "active" : ""}" title="Daily streak">🔥 ${kid.streak_current ?? 0}d</span>`
+                        ? html`<span class="tile-metric-chip streak ${(kid.streak_current || 0) > 0 ? "active" : ""}" title="Daily streak">ðŸ”¥ ${kid.streak_current ?? 0}d</span>`
                         : ""}
                     </div>
                   `
@@ -1918,8 +1979,8 @@ class PassableChoresCard extends LitElement {
                   <div class="tile-name">${kid.name}</div>
                   <div class="tile-sub">
                     ${kid.required_due_completed}/${kid.required_due_total} required
-                    ${kid.streak_current > 0 ? ` · 🔥 ${kid.streak_current}` : ""}
-                    ${kid.points > 0 ? ` · ⭐ ${kid.points}` : ""}
+                    ${kid.streak_current > 0 ? ` Â· ðŸ”¥ ${kid.streak_current}` : ""}
+                    ${kid.points > 0 ? ` Â· â­ ${kid.points}` : ""}
                   </div>
                 </div>
               </div>
@@ -1976,10 +2037,10 @@ class PassableChoresCard extends LitElement {
                 ? html`
                     <div class="ring-metrics">
                       ${showPoints
-                        ? html`<span class="ring-metric-chip stars ${(kid.points || 0) > 0 ? "active" : ""}" title="Stars earned">⭐ ${kid.points ?? 0}</span>`
+                        ? html`<span class="ring-metric-chip stars ${(kid.points || 0) > 0 ? "active" : ""}" title="Stars earned">â­ ${kid.points ?? 0}</span>`
                         : ""}
                       ${showStreaks
-                        ? html`<span class="ring-metric-chip streak ${(kid.streak_current || 0) > 0 ? "active" : ""}" title="Daily streak">🔥 ${kid.streak_current ?? 0}d</span>`
+                        ? html`<span class="ring-metric-chip streak ${(kid.streak_current || 0) > 0 ? "active" : ""}" title="Daily streak">ðŸ”¥ ${kid.streak_current ?? 0}d</span>`
                         : ""}
                     </div>
                   `
@@ -2033,7 +2094,7 @@ class PassableChoresCard extends LitElement {
                             <span class="drawer-emoji">${p.emoji}</span>
                             <div>
                               <div class="drawer-row-title">${p.title}</div>
-                              <div class="drawer-row-sub">${this._renderInlineAvatar(p.kid_avatar, p.kid_name, 14)} ${p.kid_name} · +${p.points} ⭐</div>
+                              <div class="drawer-row-sub">${this._renderInlineAvatar(p.kid_avatar, p.kid_name, 14)} ${p.kid_name} Â· +${p.points} â­</div>
                             </div>
                           </div>
                           <div class="drawer-actions">
@@ -2048,7 +2109,7 @@ class PassableChoresCard extends LitElement {
                             <span class="drawer-emoji">${p.emoji}</span>
                             <div>
                               <div class="drawer-row-title">${p.title}</div>
-                              <div class="drawer-row-sub">${this._renderInlineAvatar(p.kid_avatar, p.kid_name, 14)} ${p.kid_name} · ${p.cost} ⭐</div>
+                              <div class="drawer-row-sub">${this._renderInlineAvatar(p.kid_avatar, p.kid_name, 14)} ${p.kid_name} Â· ${p.cost} â­</div>
                             </div>
                           </div>
                           <div class="drawer-actions">
@@ -2072,7 +2133,7 @@ class PassableChoresCard extends LitElement {
             ? ""
             : html`
                 <div class="drawer-header">
-                  <span class="drawer-title">⭐ Bonus Chores Up for Grabs</span>
+                  <span class="drawer-title">â­ Bonus Chores Up for Grabs</span>
                   <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
                     <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
                   </button>
@@ -2104,8 +2165,8 @@ class PassableChoresCard extends LitElement {
                     <div>
                       <div class="drawer-row-title">${b.name}</div>
                       <div class="drawer-row-sub">
-                        +${b.points} ⭐
-                        ${b.claimed_by_name ? ` · Claimed by ${b.claimed_by_name}` : " · Open"}
+                        +${b.points} â­
+                        ${b.claimed_by_name ? ` Â· Claimed by ${b.claimed_by_name}` : " Â· Open"}
                       </div>
                     </div>
                   </div>
@@ -2116,7 +2177,7 @@ class PassableChoresCard extends LitElement {
                           type="button"
                           class="quick-chip sky"
                           @click=${() => this._claimBounty(b.chore_id, this._selectedBountyKidId)}
-                        >Claim +${b.points} ⭐</button>
+                        >Claim +${b.points} â­</button>
                       `}
                 </div>
               `
@@ -2136,7 +2197,7 @@ class PassableChoresCard extends LitElement {
             ? ""
             : html`
                 <div class="drawer-header">
-                  <span class="drawer-title">🎁 Reward Shop</span>
+                  <span class="drawer-title">ðŸŽ Reward Shop</span>
                   <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
                     <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
                   </button>
@@ -2152,7 +2213,7 @@ class PassableChoresCard extends LitElement {
                         class="kid-pick-pill ${activeKid?.kid_id === k.kid_id ? "active" : ""}"
                         style="--kid-accent:${k.accent_color};"
                         @click=${() => (this._selectedRewardKidId = k.kid_id)}
-                      >${this._renderInlineAvatar(k.avatar, k.name, 16)} ${k.name} (${k.points} ⭐)</button>
+                      >${this._renderInlineAvatar(k.avatar, k.name, 16)} ${k.name} (${k.points} â­)</button>
                     `
                   )}
                 </div>
@@ -2169,7 +2230,7 @@ class PassableChoresCard extends LitElement {
                         <span class="drawer-emoji">${rw.emoji}</span>
                         <div>
                           <div class="drawer-row-title">${rw.name}</div>
-                          <div class="drawer-row-sub">${rw.cost} ⭐ · ${rw.reward_type === "smart_action" ? "Instant Smart Action" : "Parent Fulfilled"}</div>
+                          <div class="drawer-row-sub">${rw.cost} â­ Â· ${rw.reward_type === "smart_action" ? "Instant Smart Action" : "Parent Fulfilled"}</div>
                         </div>
                       </div>
                       <button
@@ -2221,16 +2282,16 @@ class PassableChoresCard extends LitElement {
       sheetTitle = `Pending Approvals (${pending.length})`;
       sheetSub = "Review completed chores & rewards";
     } else if (this._drawerMode === "bounties") {
-      sheetTitle = "⭐ Bonus Chores";
+      sheetTitle = "â­ Bonus Chores";
       sheetSub = `${bounties.length} bonus chore${bounties.length === 1 ? "" : "s"} available`;
     } else if (this._drawerMode === "rewards") {
-      sheetTitle = "🎁 Reward Shop";
+      sheetTitle = "ðŸŽ Reward Shop";
       sheetSub = "Redeem earned stars";
     } else if (activeKid) {
       const board = activeKid.board || [];
       const doneCount = board.filter((c) => c.status === "completed").length;
       sheetTitle = html`${this._renderInlineAvatar(activeKid.avatar, activeKid.name, 22)} ${activeKid.name}'s Chores`;
-      sheetSub = `${doneCount}/${board.length} done · ${activeKid.points ?? 0} ⭐`;
+      sheetSub = `${doneCount}/${board.length} done Â· ${activeKid.points ?? 0} â­`;
     } else {
       return "";
     }
@@ -2238,14 +2299,14 @@ class PassableChoresCard extends LitElement {
     const switcherItems = [
       ...visibleKids.map((k) => ({ id: k.kid_id, label: html`${this._renderInlineAvatar(k.avatar, k.name, 16)} ${k.name}` })),
       ...(bounties.length > 0 || this._drawerMode === "bounties"
-        ? [{ id: "bounties", label: "⭐ Bounties" }]
+        ? [{ id: "bounties", label: "â­ Bounties" }]
         : []),
       ...((settings.gamification_enabled !== false && settings.rewards_enabled !== false) ||
       this._drawerMode === "rewards"
-        ? [{ id: "rewards", label: "🎁 Rewards" }]
+        ? [{ id: "rewards", label: "ðŸŽ Rewards" }]
         : []),
       ...(this._canApproveOnCard() || this._drawerMode === "approvals"
-        ? [{ id: "approvals", label: `⏳ Approvals${pending.length > 0 ? ` (${pending.length})` : ""}` }]
+        ? [{ id: "approvals", label: `â³ Approvals${pending.length > 0 ? ` (${pending.length})` : ""}` }]
         : []),
     ];
 
@@ -2325,21 +2386,21 @@ class PassableChoresCard extends LitElement {
           ${metrics.openBounties > 0
             ? html`
                 <button type="button" class="footer-chip sky" @click=${() => this._toggleDrawer("bounties")}>
-                  ⭐ ${metrics.openBounties} Bonus
+                  â­ ${metrics.openBounties} Bonus
                 </button>
               `
             : ""}
           ${settings.gamification_enabled !== false && settings.rewards_enabled !== false
             ? html`
                 <button type="button" class="footer-chip" @click=${() => this._toggleDrawer("rewards")}>
-                  🎁 Rewards
+                  ðŸŽ Rewards
                 </button>
               `
             : ""}
           ${metrics.pendingCount > 0 && this._canApproveOnCard()
             ? html`
                 <button type="button" class="footer-chip amber" @click=${() => this._toggleDrawer("approvals")}>
-                  ⏳ ${metrics.pendingCount} Waiting
+                  â³ ${metrics.pendingCount} Waiting
                 </button>
               `
             : ""}
@@ -2351,7 +2412,7 @@ class PassableChoresCard extends LitElement {
         ${this._canViewAdminControls()
           ? html`
               <button type="button" class="footer-command-link" @click=${() => this._openModal("chores")}>
-                Command Center →
+                Command Center â†’
               </button>
             `
           : ""}
@@ -2382,7 +2443,7 @@ class PassableChoresCard extends LitElement {
           title="Choose icon"
         >
           <span class="emoji-trigger-val">${displayEmoji}</span>
-          <span class="emoji-trigger-caret">▾</span>
+          <span class="emoji-trigger-caret">â–¾</span>
         </button>
 
         ${isOpen
@@ -2444,7 +2505,7 @@ class PassableChoresCard extends LitElement {
               <ha-icon icon="mdi:clipboard-check-multiple-outline" style="color:var(--m3-good);--mdc-icon-size:24px;"></ha-icon>
               <div>
                 <h3>Chores Command Center</h3>
-                <div class="popup-header-sub">Cycle ${this._wsData?.cycle?.cycle_date || ""} · Reset ${this._wsData?.cycle?.daily_reset_time || "05:00"}</div>
+                <div class="popup-header-sub">Cycle ${this._wsData?.cycle?.cycle_date || ""} Â· Reset ${this._wsData?.cycle?.daily_reset_time || "05:00"}</div>
               </div>
             </div>
           </div>
@@ -2489,9 +2550,9 @@ class PassableChoresCard extends LitElement {
           }}
         >
           <div class="guide-title-wrap">
-            <span>💡 <strong>${title}:</strong> ${summary}</span>
+            <span>ðŸ’¡ <strong>${title}:</strong> ${summary}</span>
           </div>
-          <span class="guide-toggle">${isOpen ? "Hide ▴" : "Guide ▾"}</span>
+          <span class="guide-toggle">${isOpen ? "Hide â–´" : "Guide â–¾"}</span>
         </button>
         ${isOpen
           ? html`
@@ -2524,12 +2585,12 @@ class PassableChoresCard extends LitElement {
       <div class="modal-tab-body">
         ${this._renderQuickGuide(
           "chores",
-          "Step 2 · Chores",
+          "Step 2 Â· Chores",
           "Assign daily, school-day, weekend, or rotating weekly tasks.",
           [
-            html`<strong>Required Chores</strong> unlock devices and earn daily 🔥 streaks + the all-done ⭐ bonus.`,
+            html`<strong>Required Chores</strong> unlock devices and earn daily ðŸ”¥ streaks + the all-done â­ bonus.`,
             html`<strong>Flexible Weekly Chores</strong> show all week so kids can work ahead, and only block unlocks on/after the <em>Required-By Day</em> (${defaultDueDay}).`,
-            html`<strong>Bonus / Up for Grabs</strong> chores never block screen unlocks—anyone eligible can claim them for extra ⭐.`,
+            html`<strong>Bonus / Up for Grabs</strong> chores never block screen unlocksâ€”anyone eligible can claim them for extra â­.`,
           ],
           chores.length === 0
         )}
@@ -2570,10 +2631,10 @@ class PassableChoresCard extends LitElement {
                             ev.target.value = "";
                           }}
                         >
-                          <option value="">Quick-fill from a starter template…</option>
+                          <option value="">Quick-fill from a starter templateâ€¦</option>
                           ${CHORE_STARTER_TEMPLATES.map(
                             (tpl, idx) => html`
-                              <option value="${idx}">${tpl.emoji} ${tpl.name} (${tpl.schedule_type.replace("_", " ")} · ${tpl.points} ⭐)</option>
+                              <option value="${idx}">${tpl.emoji} ${tpl.name} (${tpl.schedule_type.replace("_", " ")} Â· ${tpl.points} â­)</option>
                             `
                           )}
                         </select>
@@ -2612,7 +2673,7 @@ class PassableChoresCard extends LitElement {
                       @change=${(ev) => (this._choreDraft = { ...d, schedule_type: ev.target.value })}
                     >
                       <option value="daily" ?selected=${d.schedule_type === "daily"}>Daily</option>
-                      <option value="school_days" ?selected=${d.schedule_type === "school_days"}>School Days (Mon–Fri)</option>
+                      <option value="school_days" ?selected=${d.schedule_type === "school_days"}>School Days (Monâ€“Fri)</option>
                       <option value="weekends" ?selected=${d.schedule_type === "weekends"}>Weekends (+ No-School)</option>
                       <option value="weekly" ?selected=${d.schedule_type === "weekly"}>Weekly</option>
                       <option value="custom_days" ?selected=${d.schedule_type === "custom_days"}>Custom Days</option>
@@ -2693,7 +2754,7 @@ class PassableChoresCard extends LitElement {
                     </select>
                   </div>
                   <div class="field-group">
-                    <label class="field-label">Star Points (⭐)</label>
+                    <label class="field-label">Star Points (â­)</label>
                     <input
                       class="field-input"
                       type="number"
@@ -2733,7 +2794,7 @@ class PassableChoresCard extends LitElement {
                   style="align-self:flex-start;"
                   @click=${() => (this._choreMoreOpen = !this._choreMoreOpen)}
                 >
-                  ${this._choreMoreOpen ? "Hide advanced options ▴" : "More options (Approval override, Custom image) ▾"}
+                  ${this._choreMoreOpen ? "Hide advanced options â–´" : "More options (Approval override, Custom image) â–¾"}
                 </button>
 
                 ${this._choreMoreOpen
@@ -2796,7 +2857,7 @@ class PassableChoresCard extends LitElement {
                 }}
                 aria-label="Reset chores"
               >
-                <option value="">Reset…</option>
+                <option value="">Resetâ€¦</option>
                 <option value="daily">Reset Daily</option>
                 <option value="weekly">Reset Weekly</option>
                 <option value="all">Reset All</option>
@@ -2829,7 +2890,7 @@ class PassableChoresCard extends LitElement {
                       <span class="drawer-emoji">${c.emoji}</span>
                       <div>
                         <div class="drawer-row-title">${c.name}</div>
-                        <div class="drawer-row-sub">${c.schedule_type} · ${c.assignment_mode} · ${c.points} ⭐</div>
+                        <div class="drawer-row-sub">${c.schedule_type} Â· ${c.assignment_mode} Â· ${c.points} â­</div>
                       </div>
                     </div>
                     <div class="drawer-actions">
@@ -2868,11 +2929,11 @@ class PassableChoresCard extends LitElement {
       <div class="modal-tab-body">
         ${this._renderQuickGuide(
           "kids",
-          "Step 1 · Kids & Trust",
+          "Step 1 Â· Kids & Trust",
           "Create child profiles and choose instant completion or parent approval.",
           [
-            html`<strong>Honor System:</strong> Tapping a chore finishes it right away (with a 15s tap-again undo window) and awards ⭐.`,
-            html`<strong>Parent Approval:</strong> Tapping marks it ⏳ Waiting and alerts parent phones with <em>Approve / Try Again</em> before awarding ⭐ or unlocking screens.`,
+            html`<strong>Honor System:</strong> Tapping a chore finishes it right away (with a 15s tap-again undo window) and awards â­.`,
+            html`<strong>Parent Approval:</strong> Tapping marks it â³ Waiting and alerts parent phones with <em>Approve / Try Again</em> before awarding â­ or unlocking screens.`,
             html`<strong>Board Visibility:</strong> Kids with 0 chores scheduled today stay hidden on the card until assigned (or toggle <em>Hide Kids With 0 Chores</em> in Card Settings).`,
           ],
           kids.length === 0
@@ -2943,17 +3004,17 @@ class PassableChoresCard extends LitElement {
                     >
                       ${this._isAvatarUrl(k.avatar)
                         ? html`<img src="${k.avatar}" alt="${k.name || "Avatar"}" />`
-                        : html`<span>${k.avatar || "🧒"}</span>`}
+                        : html`<span>${k.avatar || "ðŸ§’"}</span>`}
                     </div>
                     <div class="avatar-dropzone-text">
                       <div class="avatar-dropzone-title">
                         ${this._avatarUploading
-                          ? "Uploading photo…"
+                          ? "Uploading photoâ€¦"
                           : this._avatarDragOver
                             ? "Drop photo to set avatar"
                             : "Drop a photo here or click to browse"}
                       </div>
-                      <div class="avatar-dropzone-sub">PNG, JPG, WebP, or GIF — auto-cropped to a square</div>
+                      <div class="avatar-dropzone-sub">PNG, JPG, WebP, or GIF â€” auto-cropped to a square</div>
                     </div>
                     ${this._isAvatarUrl(k.avatar) && !this._avatarUploading
                       ? html`
@@ -2962,7 +3023,7 @@ class PassableChoresCard extends LitElement {
                             class="avatar-remove-btn"
                             @click=${(ev) => {
                               ev.stopPropagation();
-                              this._kidDraft = { ...k, avatar: "🧒" };
+                              this._kidDraft = { ...k, avatar: "ðŸ§’" };
                               this._kidCustomAvatar = false;
                             }}
                           >Remove</button>
@@ -3067,12 +3128,12 @@ class PassableChoresCard extends LitElement {
                       ${this._renderAvatar(kid, 32)}
                       <div>
                         <div class="drawer-row-title">${kid.name} ${!kid.enabled ? "(Paused)" : ""}</div>
-                        <div class="drawer-row-sub">⭐ ${kid.points} · 🔥 ${kid.streak_current}d · ${kid.effective_trust_mode === "parent_approval" ? "Approval Req" : "Honor System"}</div>
+                        <div class="drawer-row-sub">â­ ${kid.points} Â· ðŸ”¥ ${kid.streak_current}d Â· ${kid.effective_trust_mode === "parent_approval" ? "Approval Req" : "Honor System"}</div>
                       </div>
                     </div>
                     <div class="drawer-actions">
-                      <button type="button" class="tiny-preset-btn" @click=${() => this._adjustPoints(kid.kid_id, 5)}>+5⭐</button>
-                      <button type="button" class="tiny-preset-btn" @click=${() => this._adjustPoints(kid.kid_id, -5)}>-5⭐</button>
+                      <button type="button" class="tiny-preset-btn" @click=${() => this._adjustPoints(kid.kid_id, 5)}>+5â­</button>
+                      <button type="button" class="tiny-preset-btn" @click=${() => this._adjustPoints(kid.kid_id, -5)}>-5â­</button>
                       <button
                         type="button"
                         class="icon-mini-btn"
@@ -3166,12 +3227,12 @@ class PassableChoresCard extends LitElement {
           ? html`
               ${this._renderQuickGuide(
                 "unlocks",
-                "Step 3 · Screen Unlocks",
+                "Step 3 Â· Screen Unlocks",
                 "Automatically lock tablets, TVs, or switches until required chores are 100% done.",
                 [
                   html`<strong>Auto-Lock & Unlock:</strong> Locks at morning reset (and right when saved if chores are incomplete today), then unlocks as soon as required chores reach 100%.`,
                   html`<strong>0-Chore Safeguard & Latch:</strong> Kids with 0 chores today are ignored. Unlocks happen once per day so manual evening locks won't be overwritten.`,
-                  html`<strong>Passable Screen Time Engine:</strong> Best choice for tablets/TVs already managed there—it handles anti-bypass and respects bedtime downtime automatically.`,
+                  html`<strong>Passable Screen Time Engine:</strong> Best choice for tablets/TVs already managed thereâ€”it handles anti-bypass and respects bedtime downtime automatically.`,
                 ],
                 rules.length === 0
               )}
@@ -3361,11 +3422,11 @@ class PassableChoresCard extends LitElement {
                             <div>
                               <div class="drawer-row-title">${rule.name}</div>
                               <div class="drawer-row-sub">
-                                ${getFriendlyScopeLabel(rule)} · ${targetName || "No device selected"}
+                                ${getFriendlyScopeLabel(rule)} Â· ${targetName || "No device selected"}
                                 ${isIncomplete
-                                  ? html` · <span style="color:#ef4444;font-weight:700;">Tap ✏️ to select ${missingKid ? "Child" : "Device"}</span>`
+                                  ? html` Â· <span style="color:#ef4444;font-weight:700;">Tap âœï¸ to select ${missingKid ? "Child" : "Device"}</span>`
                                   : rule.status_reason
-                                    ? ` · ${isLocked ? "Locked" : "Unlocked"} (${rule.status_reason})`
+                                    ? ` Â· ${isLocked ? "Locked" : "Unlocked"} (${rule.status_reason})`
                                     : ""}
                               </div>
                             </div>
@@ -3396,10 +3457,10 @@ class PassableChoresCard extends LitElement {
           : html`
               ${this._renderQuickGuide(
                 "rewards",
-                "Optional · Rewards Shop",
-                "Let kids spend earned ⭐ stars in the main card's 🎁 Rewards drawer.",
+                "Optional Â· Rewards Shop",
+                "Let kids spend earned â­ stars in the main card's ðŸŽ Rewards drawer.",
                 [
-                  html`<strong>Parent-Fulfilled:</strong> Deducts stars into ⏳ Waiting and sends an <em>Approve / Refund</em> push alert (denying refunds 100% of stars).`,
+                  html`<strong>Parent-Fulfilled:</strong> Deducts stars into â³ Waiting and sends an <em>Approve / Refund</em> push alert (denying refunds 100% of stars).`,
                   html`<strong>Smart Home Auto-Reward:</strong> Deducts stars and immediately starts a Screen Time viewing timer, adds bonus minutes, or adds Nintendo Switch time.`,
                 ],
                 rewards.length === 0
@@ -3439,7 +3500,7 @@ class PassableChoresCard extends LitElement {
 
                       <div class="two-col-grid">
                         <div class="field-group">
-                          <label class="field-label">Star Cost (⭐)</label>
+                          <label class="field-label">Star Cost (â­)</label>
                           <input class="field-input" type="number" min="1" .value=${String(rw.cost)} @input=${(ev) => (this._rewardDraft = { ...rw, cost: Number(ev.target.value) })} />
                         </div>
                         <div class="field-group">
@@ -3521,7 +3582,7 @@ class PassableChoresCard extends LitElement {
                             <span class="drawer-emoji">${item.emoji}</span>
                             <div>
                               <div class="drawer-row-title">${item.name}</div>
-                              <div class="drawer-row-sub">${item.cost} ⭐ · ${item.reward_type === "smart_action" ? "Auto Smart Action" : "Parent Fulfilled"}</div>
+                              <div class="drawer-row-sub">${item.cost} â­ Â· ${item.reward_type === "smart_action" ? "Auto Smart Action" : "Parent Fulfilled"}</div>
                             </div>
                           </div>
                           <div class="drawer-actions">
@@ -3575,14 +3636,14 @@ class PassableChoresCard extends LitElement {
                       (ev) => html`
                         <div class="drawer-row">
                           <div class="drawer-row-left">
-                            <span class="drawer-emoji">${ev.emoji || "✅"}</span>
+                            <span class="drawer-emoji">${ev.emoji || "âœ…"}</span>
                             <div>
                               <div class="drawer-row-title">${ev.kid_name}: ${ev.title}</div>
                               <div class="drawer-row-sub">${new Date(ev.timestamp).toLocaleString()}</div>
                             </div>
                           </div>
                           ${ev.points_delta
-                            ? html`<span class="meta-pill stars">${ev.points_delta > 0 ? "+" : ""}${ev.points_delta} ⭐</span>`
+                            ? html`<span class="meta-pill stars">${ev.points_delta > 0 ? "+" : ""}${ev.points_delta} â­</span>`
                             : ""}
                         </div>
                       `
@@ -3597,7 +3658,7 @@ class PassableChoresCard extends LitElement {
                 [
                   html`<strong>Daily Reset Time:</strong> Clears daily completions and re-locks chore-gated devices each morning (default 05:00).`,
                   html`<strong>No-School Calendars:</strong> Automatically pauses School-Day chores and turns on Weekend chores on holidays.`,
-                  html`<strong>Parent Push & PIN:</strong> Choose mobile notify targets for Approve/Try Again phone buttons, and set a 4–6 digit PIN for kiosks.`,
+                  html`<strong>Parent Push & PIN:</strong> Choose mobile notify targets for Approve/Try Again phone buttons, and set a 4â€“6 digit PIN for kiosks.`,
                 ],
                 false
               )}
@@ -3728,7 +3789,7 @@ class PassableChoresCard extends LitElement {
                   <span class="passable-section-title">Wall-Panel Parental PIN</span>
                 </div>
                 <div class="switch-control-row">
-                  <span class="switch-title">Enable 4–6 Digit Parental PIN</span>
+                  <span class="switch-title">Enable 4â€“6 Digit Parental PIN</span>
                   <button
                     type="button"
                     class="m3-switch small ${this._secPinEnabled ? "on" : ""}"
@@ -3744,7 +3805,7 @@ class PassableChoresCard extends LitElement {
                     `
                   : ""}
                 <div class="field-group">
-                  <label class="field-label">${this._wsData?.security?.pin_enabled ? "New PIN (optional)" : "Set 4–6 Digit PIN"}</label>
+                  <label class="field-label">${this._wsData?.security?.pin_enabled ? "New PIN (optional)" : "Set 4â€“6 Digit PIN"}</label>
                   <input class="field-input" type="password" inputmode="numeric" maxlength="6" .value=${this._secNewPin} @input=${(ev) => (this._secNewPin = ev.target.value)} />
                 </div>
                 <button type="button" class="primary-cta-btn" @click=${() => this._saveSecuritySettings()}>
@@ -3800,7 +3861,7 @@ class PassableChoresCard extends LitElement {
                 this._pinInput = this._pinInput.slice(0, -1);
                 this._pinError = null;
               }}
-            >⌫</button>
+            >âŒ«</button>
             <button
               type="button"
               class="pin-key"
@@ -3917,7 +3978,7 @@ class PassableChoresCard extends LitElement {
                         <div class="drawer-empty">
                           No active chores configured for today.
                           ${this._canViewAdminControls()
-                            ? html`<button type="button" class="inline-link-btn" @click=${() => this._openModal("kids")}>Setup Kids & Chores →</button>`
+                            ? html`<button type="button" class="inline-link-btn" @click=${() => this._openModal("kids")}>Setup Kids & Chores â†’</button>`
                             : ""}
                         </div>
                       `
@@ -4060,15 +4121,24 @@ class PassableChoresCard extends LitElement {
       /* SUMMARY STRIP */
       .chores-summary-strip {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px 10px;
-        padding: 7px 12px;
+        flex-direction: column;
+        gap: 6px;
+        padding: 7px 10px;
         border-radius: var(--m3-radius-inner);
         min-height: 40px;
         background: var(--m3-surface);
         border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+        box-sizing: border-box;
+      }
+      .summary-strip-main {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        min-height: 30px;
+        min-width: 0;
+        width: 100%;
       }
       .chores-summary-strip.done {
         background: color-mix(in srgb, var(--m3-good) 12%, var(--m3-surface));
@@ -4082,7 +4152,48 @@ class PassableChoresCard extends LitElement {
         background: color-mix(in srgb, var(--m3-info) 10%, var(--m3-surface));
         border-color: color-mix(in srgb, var(--m3-info) 28%, transparent);
       }
-      .summary-strip-left, .summary-strip-right { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+      .summary-strip-left { display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow: hidden; }
+      .summary-strip-right { display: flex; align-items: center; flex-wrap: nowrap; gap: 5px; flex-shrink: 0; }
+      .summary-alert-substrip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        padding-top: 6px;
+        margin-top: 1px;
+        border-top: 1px solid color-mix(in srgb, var(--m3-outline-variant) 42%, transparent);
+      }
+      .icon-circle-btn.badge-anchor { position: relative; overflow: visible; }
+      .icon-corner-badge {
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        min-width: 17px;
+        height: 17px;
+        padding: 0 4px;
+        border-radius: var(--m3-radius-full);
+        font-size: 10.5px;
+        font-weight: 800;
+        line-height: 17px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0 0 2px var(--m3-surface);
+        pointer-events: none;
+        z-index: 2;
+      }
+      .icon-corner-badge.danger { background: var(--m3-danger); color: var(--m3-on-error, #fff); }
+      .icon-corner-badge.warning { background: var(--m3-warn); color: var(--m3-on-surface, #111); }
+      .icon-corner-badge.info { background: var(--m3-info, var(--m3-primary)); color: var(--m3-on-primary, #fff); }
+      .icon-corner-badge.neutral { background: var(--m3-surface-highest); color: var(--m3-on-surface); }
+      .icon-corner-badge.narrow-fallback { display: none; }
+      @container (max-width: 420px) {
+        .strip-secondary-metric { display: none; }
+      }
+      @container (max-width: 340px) {
+        .zone-inline-chip.compact-inline { display: none; }
+        .icon-corner-badge.narrow-fallback { display: inline-flex; }
+      }
       .summary-status-dot { width: 8px; height: 8px; border-radius: var(--m3-radius-full); background: var(--m3-on-surface-variant); opacity: 0.5; }
       .summary-status-dot.done { background: var(--m3-good); opacity: 1; box-shadow: 0 0 6px color-mix(in srgb, var(--m3-good) 55%, transparent); }
       .summary-status-dot.amber { background: var(--m3-warn); opacity: 1; box-shadow: 0 0 6px color-mix(in srgb, var(--m3-warn) 55%, transparent); }
@@ -5449,7 +5560,7 @@ class PassableChoresCardEditor extends LitElement {
                       this._updateConfig({ tile_columns: val === "auto" ? "auto" : Number(val) });
                     }}
                   >
-                    <option value="auto" ?selected=${(c.tile_columns ?? "auto") === "auto"}>Auto (Responsive — 2 on phones, 3+ on wall panels)</option>
+                    <option value="auto" ?selected=${(c.tile_columns ?? "auto") === "auto"}>Auto (Responsive â€” 2 on phones, 3+ on wall panels)</option>
                     <option value="2" ?selected=${Number(c.tile_columns) === 2}>2 Columns</option>
                     <option value="3" ?selected=${Number(c.tile_columns) === 3}>3 Columns</option>
                     <option value="4" ?selected=${Number(c.tile_columns) === 4}>4 Columns</option>
@@ -5472,6 +5583,16 @@ class PassableChoresCardEditor extends LitElement {
             <select class="custom-select" .value=${c.detail_mode || "expand"} @change=${(ev) => this._updateConfig({ detail_mode: ev.target.value })}>
               <option value="expand" ?selected=${(c.detail_mode || "expand") === "expand"}>Expand Inline (Best for Phones)</option>
               <option value="popup" ?selected=${c.detail_mode === "popup"}>Open Popup (Best for Wall Dashboards)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Alert Chips Layout</label>
+            <select class="custom-select" .value=${["auto", "strip", "compact", "badge"].includes(String(c.alert_layout || "auto").toLowerCase()) ? String(c.alert_layout || "auto").toLowerCase() : "auto"} @change=${(ev) => this._updateConfig({ alert_layout: ev.target.value })}>
+              <option value="auto">Auto (Follows Detail Mode)</option>
+              <option value="strip">Full-Width Alert Strip</option>
+              <option value="compact">Compact Priority Chip (+N)</option>
+              <option value="badge">Icon Corner Badge</option>
             </select>
           </div>
 
@@ -5531,7 +5652,7 @@ class PassableChoresCardEditor extends LitElement {
           ${adminVis === "selected_users"
             ? html`
                 <div class="users-checklist">
-                  <div class="users-help">Select users who can view Command Center & admin controls (like HA's Visibility → User tab):</div>
+                  <div class="users-help">Select users who can view Command Center & admin controls (like HA's Visibility â†’ User tab):</div>
                   ${this._users.length === 0
                     ? html`<div class="users-help">No active users loaded.</div>`
                     : this._users.map(
