@@ -29,11 +29,13 @@ from custom_components.passable_smart_chores_engine.const import (  # noqa: E402
     SCHEDULE_WEEKENDS,
     SHARED_MODE_ALL_ACTIVE,
     SHARED_MODE_ANY_ACTIVE,
+    SMART_ACTION_NINTENDO_BONUS,
     SMART_ACTION_SCREEN_TIME_TIMER,
     STATUS_COMPLETED,
     STATUS_PENDING,
     STATUS_WAITING_APPROVAL,
     TARGET_MODE_LOCKOUT_SWITCH,
+    TARGET_MODE_NINTENDO,
     TARGET_MODE_SCREEN_TIME,
     TIER_BONUS,
     TIER_REQUIRED,
@@ -555,6 +557,127 @@ class TestChoresEngine(unittest.IsolatedAsyncioTestCase):
         ev_after_cancel = evaluate_kid_boards(self.storage, tue)
         self.assertEqual(len(ev_after_cancel["pending_approvals"]), 0)
         self.assertIsNone(ev_after_cancel["bonus_chores"][0]["claimed_by_kid_id"])
+
+    async def test_nintendo_auto_delegation_to_screen_time_engine_and_standalone_fallback(self) -> None:
+        self.storage.data["chores"] = {
+            "make_bed": normalize_chore(
+                "make_bed",
+                {
+                    "name": "Make Bed",
+                    "schedule_type": SCHEDULE_DAILY,
+                    "assigned_kids": ["madeleine"],
+                    "points": 10,
+                },
+            ),
+        }
+        self.storage.data["unlock_rules"] = {
+            "rule_switch": normalize_unlock_rule(
+                "rule_switch",
+                {
+                    "name": "Nintendo Switch",
+                    "scope": UNLOCK_SCOPE_PERSONAL,
+                    "kid_id": "madeleine",
+                    "target_mode": TARGET_MODE_NINTENDO,
+                    "target_entity": "number.living_room_nintendo_switch_max_screentime_today",
+                    "nintendo_bonus_minutes": 45,
+                    "respect_screen_time_schedules": True,
+                },
+            ),
+        }
+        self.storage.data["rewards"] = {
+            "rwd_switch_bonus": normalize_reward(
+                "rwd_switch_bonus",
+                {
+                    "name": "+15m Switch",
+                    "cost": 10,
+                    "reward_type": REWARD_SMART_ACTION,
+                    "smart_action": {
+                        "action_kind": SMART_ACTION_NINTENDO_BONUS,
+                        "entity_id": "number.living_room_nintendo_switch_max_screentime_today",
+                        "duration_minutes": 15,
+                    },
+                },
+            ),
+        }
+        tue = datetime(2026, 11, 24, 10, 0, tzinfo=timezone.utc)
+
+        # Case 1: Screen Time Engine manages this Nintendo Switch -> auto-delegates!
+        fake_st_storage = mock.MagicMock()
+        fake_st_storage.get_all_devices.return_value = {
+            "living_room_nintendo_switch_suspend_software": {
+                "device_type": "nintendo_switch",
+                "target_entity": "switch.living_room_nintendo_switch_suspend_software",
+                "adapter_config": {
+                    "max_screentime_entity": "number.living_room_nintendo_switch_max_screentime_today",
+                    "suspend_switch_entity": "switch.living_room_nintendo_switch_suspend_software",
+                },
+                "locked": True,
+                "locked_reason": "manual",
+            }
+        }
+        fake_st_storage.get_device.side_effect = lambda did: fake_st_storage.get_all_devices().get(did)
+        fake_st_engine = mock.MagicMock(storage=fake_st_storage, _active_restrictions=set())
+        self.hass.data["passable_smart_screen_time_engine"] = {"st_entry": fake_st_engine}
+
+        await self.engine.async_complete_chore("make_bed", "madeleine", now_local=tue)
+        calls = [(c.args[0], c.args[1], c.args[2]) for c in self.hass.services.async_call.call_args_list]
+        self.assertIn(
+            (
+                "passable_smart_screen_time_engine",
+                "set_lockout",
+                {
+                    "device_id": "living_room_nintendo_switch_suspend_software",
+                    "locked": False,
+                    "power_on": False,
+                    "rest_of_day": False,
+                },
+            ),
+            calls,
+        )
+
+        # Reward redemption also delegates to adjust_bonus_time instead of raw number.set_value
+        self.hass.services.async_call.reset_mock()
+        self.storage.data["kids"]["madeleine"]["points"] = 20
+        await self.engine.async_redeem_reward("rwd_switch_bonus", "madeleine")
+        calls = [(c.args[0], c.args[1], c.args[2]) for c in self.hass.services.async_call.call_args_list]
+        self.assertIn(
+            (
+                "passable_smart_screen_time_engine",
+                "adjust_bonus_time",
+                {
+                    "device_id": "living_room_nintendo_switch_suspend_software",
+                    "delta_minutes": 15,
+                    "reset": False,
+                },
+            ),
+            calls,
+        )
+
+        # Case 2: Standalone fallback (no Screen Time Engine) -> locks with suspend_software ON and guards -1 bonus
+        self.hass.data.pop("passable_smart_screen_time_engine", None)
+        states = {
+            "switch.living_room_nintendo_switch_suspend_software": mock.MagicMock(state="off"),
+            "number.living_room_nintendo_switch_max_screentime_today": mock.MagicMock(state="-1"),
+        }
+        self.hass.states.get.side_effect = lambda eid: states.get(eid)
+        self.hass.services.async_call.reset_mock()
+
+        # Standalone bonus when currently unlimited (-1) must NOT set -1 + 15 = 14
+        self.storage.data["kids"]["madeleine"]["points"] = 20
+        await self.engine.async_redeem_reward("rwd_switch_bonus", "madeleine")
+        self.hass.services.async_call.assert_not_called()
+
+        # Standalone lock ensures suspend_software is turned ON before setting 0
+        await self.engine._async_actuate_unlock(self.storage.data["unlock_rules"]["rule_switch"], locked=True)
+        calls = [(c.args[0], c.args[1], c.args[2]) for c in self.hass.services.async_call.call_args_list]
+        self.assertIn(
+            ("switch", "turn_on", {"entity_id": "switch.living_room_nintendo_switch_suspend_software"}),
+            calls,
+        )
+        self.assertIn(
+            ("number", "set_value", {"entity_id": "number.living_room_nintendo_switch_max_screentime_today", "value": 0}),
+            calls,
+        )
 
 
 if __name__ == "__main__":

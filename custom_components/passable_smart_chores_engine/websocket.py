@@ -172,6 +172,22 @@ def _resolve_rule_live_locked(hass: HomeAssistant, rule: dict[str, Any]) -> bool
     if mode == "power_switch":
         return st.state in ("off", "standby")
     if mode == "nintendo_switch":
+        st_data = hass.data.get("passable_smart_screen_time_engine", {})
+        for k, st_engine in st_data.items():
+            if k in ("frontend_registered", "websocket_registered"):
+                continue
+            storage = getattr(st_engine, "storage", None)
+            if storage and hasattr(storage, "get_all_devices"):
+                for dev in (storage.get_all_devices() or {}).values():
+                    if dev.get("device_type") != "nintendo_switch":
+                        continue
+                    cfg = dev.get("adapter_config") or {}
+                    if target in (
+                        dev.get("target_entity"),
+                        cfg.get("max_screentime_entity"),
+                        cfg.get("suspend_switch_entity"),
+                    ):
+                        return bool(dev.get("locked", False))
         try:
             return float(st.state) <= 0
         except (TypeError, ValueError):

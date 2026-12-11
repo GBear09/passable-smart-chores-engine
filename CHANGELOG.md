@@ -2,6 +2,12 @@
 
 All notable changes to **Passable Smart Chores Engine** will be documented in this file.
 
+## [1.6.2] - 2026-12-11
+
+### Fixed
+- **Seamless Nintendo Switch Coordination with Screen Time Engine**: Unlock rules using `target_mode: "nintendo_switch"` and rewards using `nintendo_bonus` now automatically detect when `passable_smart_screen_time_engine` already manages that Nintendo Switch (`device_type: "nintendo_switch"`) and delegate through `set_lockout` / `adjust_bonus_time` (also honoring `respect_screen_time_schedules` and live lock status) so the two integrations never fight over `max_screentime_today`.
+- **Standalone Nintendo Switch Hardening**: When used without Screen Time Engine, locking a Nintendo Switch rule now ensures the sibling `suspend_software` switch is turned ON before setting `max_screentime_today` to `0`, and `nintendo_bonus` guards against `-1` (unlimited) so bonus rewards no longer accidentally cap an unlimited console down to `14` minutes (and clamps values at `360`).
+
 ## [1.6.1] - 2026-12-10
 
 ### Improved

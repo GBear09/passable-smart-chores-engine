@@ -1498,17 +1498,34 @@ class PassableChoresEngine:
                 ent = sa.get("entity_id")
                 mins = max(1, int(sa.get("duration_minutes", 15) or 15))
                 if ent:
-                    st = self.hass.states.get(ent)
-                    try:
-                        cur = float(st.state) if st and st.state not in ("unknown", "unavailable") else 0.0
-                    except (TypeError, ValueError):
-                        cur = 0.0
-                    await self.hass.services.async_call(
-                        "number",
-                        "set_value",
-                        {"entity_id": ent, "value": cur + mins},
-                        blocking=False,
-                    )
+                    managed_dev_id = self._find_managed_screen_time_nintendo_device(ent)
+                    if managed_dev_id and self.hass.services.has_service(
+                        "passable_smart_screen_time_engine", "adjust_bonus_time"
+                    ):
+                        await self.hass.services.async_call(
+                            "passable_smart_screen_time_engine",
+                            "adjust_bonus_time",
+                            {
+                                "device_id": managed_dev_id,
+                                "delta_minutes": mins,
+                                "reset": False,
+                            },
+                            blocking=False,
+                        )
+                    else:
+                        st = self.hass.states.get(ent)
+                        try:
+                            cur = float(st.state) if st and st.state not in ("unknown", "unavailable") else 0.0
+                        except (TypeError, ValueError):
+                            cur = 0.0
+                        # -1 means unlimited in nintendo_parental_controls; never cap it down to -1 + mins
+                        if cur >= 0:
+                            await self.hass.services.async_call(
+                                "number",
+                                "set_value",
+                                {"entity_id": ent, "value": min(360.0, cur + mins)},
+                                blocking=False,
+                            )
             elif kind == SMART_ACTION_HA_SERVICE:
                 svc = str(sa.get("service") or "").strip()
                 if "." in svc:
@@ -1528,6 +1545,59 @@ class PassableChoresEngine:
     # =========================================================================
     # DEVICE UNLOCK INTEGRATION (PASSABLE SCREEN TIME / SWITCHES / NINTENDO)
     # =========================================================================
+
+    def _find_managed_screen_time_nintendo_device(
+        self, entity_id: str | None
+    ) -> str | None:
+        """Return Screen Time Engine device_id if entity_id is already managed there as a Nintendo Switch."""
+        if not entity_id:
+            return None
+        st_data = self.hass.data.get("passable_smart_screen_time_engine", {})
+        for key, st_engine in st_data.items():
+            if key in ("frontend_registered", "websocket_registered"):
+                continue
+            storage = getattr(st_engine, "storage", None)
+            if not storage or not hasattr(storage, "get_all_devices"):
+                continue
+            for dev_id, dev in (storage.get_all_devices() or {}).items():
+                if dev.get("device_type") != "nintendo_switch":
+                    continue
+                cfg = dev.get("adapter_config") or {}
+                if entity_id in (
+                    dev.get("target_entity"),
+                    cfg.get("max_screentime_entity"),
+                    cfg.get("suspend_switch_entity"),
+                ):
+                    return dev_id
+        return None
+
+    def _find_nintendo_suspend_switch(
+        self, number_entity_id: str
+    ) -> str | None:
+        """Discover sibling Nintendo Switch suspend_software switch for standalone fallback."""
+        try:
+            from homeassistant.helpers import entity_registry as er
+
+            ent_reg = er.async_get(self.hass)
+            entry = ent_reg.async_get(number_entity_id)
+            if entry and entry.device_id:
+                for sib in er.async_entries_for_device(
+                    ent_reg, entry.device_id, include_disabled_entities=False
+                ):
+                    if (
+                        getattr(sib, "translation_key", None) == "suspend_software"
+                        or (getattr(sib, "unique_id", None) or "").endswith("_suspend_software")
+                    ):
+                        return sib.entity_id
+        except Exception:
+            pass
+        slug = number_entity_id.split(".", 1)[-1]
+        if slug.endswith("_max_screentime_today"):
+            stem = slug[: -len("_max_screentime_today")]
+            cand = f"switch.{stem}_suspend_software"
+            if self.hass.states.get(cand):
+                return cand
+        return None
 
     def _is_screen_time_schedule_blocking(self, dev_id: str) -> bool:
         """Check whether Passable Smart Screen Time Engine is currently holding device in downtime or restriction."""
@@ -1572,17 +1642,25 @@ class PassableChoresEngine:
                 if satisfied:
                     if rule.get("unlocked_for_cycle_date") == cycle_date_str:
                         continue
+                    blocking_dev_id = (
+                        st_dev_id
+                        if target_mode == TARGET_MODE_SCREEN_TIME
+                        else (
+                            self._find_managed_screen_time_nintendo_device(target_entity)
+                            if target_mode == TARGET_MODE_NINTENDO
+                            else None
+                        )
+                    )
                     if (
                         rule.get("respect_screen_time_schedules", True)
-                        and target_mode == TARGET_MODE_SCREEN_TIME
-                        and st_dev_id
-                        and self._is_screen_time_schedule_blocking(st_dev_id)
+                        and blocking_dev_id
+                        and self._is_screen_time_schedule_blocking(blocking_dev_id)
                     ):
                         _LOGGER.debug(
                             "Unlock rule %s satisfied (%s) but waiting for Screen Time downtime window on %s",
                             rule_id,
                             reason,
-                            st_dev_id,
+                            blocking_dev_id,
                         )
                         continue
 
@@ -1674,6 +1752,33 @@ class PassableChoresEngine:
             if mode == TARGET_MODE_NINTENDO:
                 if not target_entity:
                     return False
+                managed_dev_id = self._find_managed_screen_time_nintendo_device(target_entity)
+                if managed_dev_id and self.hass.services.has_service(
+                    "passable_smart_screen_time_engine", "set_lockout"
+                ):
+                    await self.hass.services.async_call(
+                        "passable_smart_screen_time_engine",
+                        "set_lockout",
+                        {
+                            "device_id": managed_dev_id,
+                            "locked": bool(locked),
+                            "power_on": False,
+                            "rest_of_day": False,
+                        },
+                        blocking=False,
+                    )
+                    return True
+                if locked:
+                    suspend_sw = self._find_nintendo_suspend_switch(target_entity)
+                    if suspend_sw:
+                        sw_st = self.hass.states.get(suspend_sw)
+                        if not sw_st or sw_st.state != "on":
+                            await self.hass.services.async_call(
+                                "switch",
+                                "turn_on",
+                                {"entity_id": suspend_sw},
+                                blocking=False,
+                            )
                 val = 0 if locked else max(5, int(rule.get("nintendo_bonus_minutes", 60) or 60))
                 await self.hass.services.async_call(
                     "number",
