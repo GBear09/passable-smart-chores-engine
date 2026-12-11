@@ -2,6 +2,13 @@
 
 All notable changes to **Passable Smart Chores Engine** will be documented in this file.
 
+## [1.6.1] - 2026-12-10
+
+### Improved
+- **Required & Bonus Chore Badges**: Every chore required today now displays an accent/red-tinted **Required** pill (alongside any weekly **Due …** pill when due), flexible weekly chores retain their neutral **Due …** pill, and non-required bonus chores on a child's board show a **Bonus** pill. These badges stay visible alongside **✓ Done** and **⏳ Waiting** so completed chores remain easy to distinguish.
+- **Required-First Sorting**: Child chore lists (both popup/inline drawers and Board columns) now sort required-today chores to the top, above flexible weekly and bonus chores, while preserving stable order within each group.
+- **Required Progress in Kid Headers**: Child quick-sheet popups (and inline drawers) now display required progress alongside total progress (e.g., `1/2 required · 2/5 total · 85 ⭐`).
+
 ## [1.6.0] - 2026-12-08
 
 ### Added

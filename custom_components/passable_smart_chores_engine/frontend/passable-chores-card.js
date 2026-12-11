@@ -6,7 +6,7 @@
  * Version 1.0.2 - Unlock Rule Edit Fix, Immediate Rule Eval & Command Center Guides
  */
 
-const CARD_VERSION = "1.6.0";
+const CARD_VERSION = "1.6.1";
 const ENGINE_DOMAIN = "passable_smart_chores_engine";
 
 const LitElement = Object.getPrototypeOf(
@@ -1813,10 +1813,48 @@ class PassableChoresCard extends LitElement {
     `;
   }
 
+  _getSortedBoard(board) {
+    const items = Array.isArray(board) ? [...board] : [];
+    const rank = (item) => {
+      if (item.is_due_today_for_unlock) return 0;
+      if (item.tier === "bonus") return 2;
+      return 1;
+    };
+    return items.sort((a, b) => rank(a) - rank(b));
+  }
+
+  _formatKidProgressSub(kid, includePoints = true) {
+    const board = kid?.board || [];
+    const doneCount = board.filter((c) => c.status === "completed").length;
+    const reqTotal = Number(kid?.required_due_total ?? 0);
+    const reqDone = Number(kid?.required_due_completed ?? 0);
+    const settings = this._wsData?.settings || {};
+    const showPoints =
+      includePoints &&
+      settings.gamification_enabled !== false &&
+      settings.points_enabled !== false;
+
+    const parts = [];
+    if (reqTotal > 0) {
+      parts.push(`${reqDone}/${reqTotal} required`);
+      if (board.length > reqTotal) {
+        parts.push(`${doneCount}/${board.length} total`);
+      }
+    } else {
+      parts.push(`${doneCount}/${board.length} done`);
+    }
+    if (showPoints) {
+      parts.push(`${kid?.points ?? 0} ⭐`);
+    }
+    return parts.join(" · ");
+  }
+
   _renderChoreTile(kid, item, isLarge = true) {
     const undoLeft = this._getUndoRemainingSecs(item);
     const isDone = item.status === "completed";
     const isWaiting = item.status === "waiting_approval";
+    const isRequiredToday = Boolean(item.is_due_today_for_unlock);
+    const isBonus = item.tier === "bonus";
     const showPoints =
       this._wsData?.settings?.gamification_enabled !== false &&
       this._wsData?.settings?.points_enabled !== false &&
@@ -1824,7 +1862,7 @@ class PassableChoresCard extends LitElement {
 
     return html`
       <div
-        class="chore-tile ${isLarge ? "large" : "compact"} ${item.status} ${item.is_due_today_for_unlock ? "" : "flexible"}"
+        class="chore-tile ${isLarge ? "large" : "compact"} ${item.status} ${isRequiredToday ? "required-today" : "flexible"}"
         style="--kid-accent:${kid.accent_color};--kid-accent-soft:${hexToRgba(kid.accent_color, 0.14)};"
         @click=${(ev) => this._onChoreTileClick(kid, item, ev)}
         title=${isDone ? (undoLeft > 0 ? `Tap within ${undoLeft}s to undo` : "Completed") : "Tap to complete"}
@@ -1842,19 +1880,29 @@ class PassableChoresCard extends LitElement {
               ? html`<span class="meta-pill waiting">⏳ Waiting</span>`
               : isDone
                 ? html`<span class="meta-pill done">${undoLeft > 0 ? `✓ Undo (${undoLeft}s)` : "✓ Done"}</span>`
-                : html`
-                    ${item.due_label && !item.is_due_today_for_unlock
-                      ? html`<span class="meta-pill neutral">${item.due_label}</span>`
-                      : item.due_label && item.is_due_today_for_unlock
-                        ? html`<span class="meta-pill due">Required Today</span>`
-                        : ""}
-                    ${item.is_rotation_turn
-                      ? html`<span class="meta-pill turn">🔄 Turn</span>`
-                      : ""}
-                    ${showPoints
-                      ? html`<span class="meta-pill stars">+${item.points} ⭐</span>`
-                      : ""}
-                  `}
+                : ""}
+            ${isRequiredToday
+              ? html`
+                  <span class="meta-pill due">Required</span>
+                  ${item.due_label
+                    ? html`<span class="meta-pill neutral">${item.due_label}</span>`
+                    : ""}
+                `
+              : item.due_label
+                ? html`<span class="meta-pill neutral">${item.due_label}</span>`
+                : isBonus
+                  ? html`<span class="meta-pill bonus">Bonus</span>`
+                  : ""}
+            ${!isWaiting && !isDone
+              ? html`
+                  ${item.is_rotation_turn
+                    ? html`<span class="meta-pill turn">🔄 Turn</span>`
+                    : ""}
+                  ${showPoints
+                    ? html`<span class="meta-pill stars">+${item.points} ⭐</span>`
+                    : ""}
+                `
+              : ""}
           </div>
         </div>
 
@@ -1958,7 +2006,7 @@ class PassableChoresCard extends LitElement {
 
               <div class="kid-chore-list">
                 ${(kid.board || []).length > 0
-                  ? (kid.board || []).map((item) => this._renderChoreTile(kid, item, isLarge))
+                  ? this._getSortedBoard(kid.board).map((item) => this._renderChoreTile(kid, item, isLarge))
                   : html`<div class="kid-empty-board">No chores scheduled today</div>`}
               </div>
             </div>
@@ -2327,14 +2375,17 @@ class PassableChoresCard extends LitElement {
           ? ""
           : html`
               <div class="drawer-header">
-                <span class="drawer-title">${this._renderInlineAvatar(kid.avatar, kid.name, 20)} ${kid.name}'s Chores</span>
+                <div class="drawer-title-stack">
+                  <span class="drawer-title">${this._renderInlineAvatar(kid.avatar, kid.name, 20)} ${kid.name}'s Chores</span>
+                  <span class="drawer-sub">${this._formatKidProgressSub(kid, false)}</span>
+                </div>
                 <button type="button" class="drawer-close-btn" @click=${() => (this._drawerMode = null)}>
                   <ha-icon icon="mdi:close" style="--mdc-icon-size:16px;"></ha-icon>
                 </button>
               </div>
             `}
         <div class="kid-chore-list">
-          ${(kid.board || []).map((item) => this._renderChoreTile(kid, item, this.config?.tile_size !== "compact"))}
+          ${this._getSortedBoard(kid.board).map((item) => this._renderChoreTile(kid, item, this.config?.tile_size !== "compact"))}
         </div>
       </div>
     `;
@@ -2359,10 +2410,8 @@ class PassableChoresCard extends LitElement {
       sheetTitle = "🎁 Reward Shop";
       sheetSub = "Redeem earned stars";
     } else if (activeKid) {
-      const board = activeKid.board || [];
-      const doneCount = board.filter((c) => c.status === "completed").length;
       sheetTitle = html`${this._renderInlineAvatar(activeKid.avatar, activeKid.name, 22)} ${activeKid.name}'s Chores`;
-      sheetSub = `${doneCount}/${board.length} done · ${activeKid.points ?? 0} ⭐`;
+      sheetSub = this._formatKidProgressSub(activeKid, true);
     } else {
       return "";
     }
@@ -4546,8 +4595,10 @@ class PassableChoresCard extends LitElement {
       .meta-pill.done { background: color-mix(in srgb, var(--m3-good) 18%, transparent); color: var(--m3-good); }
       .meta-pill.waiting { background: color-mix(in srgb, var(--m3-warn) 18%, transparent); color: var(--m3-warn); }
       .meta-pill.due { background: color-mix(in srgb, var(--m3-danger) 16%, transparent); color: var(--m3-danger); }
+      .meta-pill.bonus { background: color-mix(in srgb, var(--m3-info) 14%, transparent); color: var(--m3-info); }
       .meta-pill.turn { background: color-mix(in srgb, var(--m3-info) 16%, transparent); color: var(--m3-info); }
       .meta-pill.stars { background: color-mix(in srgb, #eab308 18%, transparent); color: var(--m3-warn); }
+      .chore-tile.completed .meta-pill:not(.done) { opacity: 0.82; }
       .chore-check-circle {
         width: 32px;
         height: 32px;
@@ -4706,7 +4757,9 @@ class PassableChoresCard extends LitElement {
         gap: 8px;
       }
       .drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .drawer-title-stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
       .drawer-title { font-size: 13px; font-weight: 700; color: var(--m3-on-surface); display: inline-flex; align-items: center; gap: 6px; }
+      .drawer-sub { font-size: 11px; font-weight: 600; color: var(--m3-on-surface-variant); font-variant-numeric: tabular-nums; }
       .drawer-actions { display: flex; align-items: center; gap: 5px; }
       .drawer-manage-btn {
         padding: 5px 11px;
