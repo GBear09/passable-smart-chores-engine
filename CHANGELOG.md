@@ -2,6 +2,11 @@
 
 All notable changes to **Passable Smart Chores Engine** will be documented in this file.
 
+## [1.6.3] - 2026-12-21
+
+### Changed
+- **Single-Line Card Footer Strip**: Updated `.engine-footer-strip` in `passable-chores-card.js` to stay on a single horizontal row with horizontally scrollable chips and a compact `Manage ›` link so the Command Center link no longer wraps onto a second line.
+
 ## [1.6.2] - 2026-12-11
 
 ### Fixed

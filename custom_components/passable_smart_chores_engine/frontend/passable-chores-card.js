@@ -6,7 +6,7 @@
  * Version 1.0.2 - Unlock Rule Edit Fix, Immediate Rule Eval & Command Center Guides
  */
 
-const CARD_VERSION = "1.6.2";
+const CARD_VERSION = "1.6.3";
 const ENGINE_DOMAIN = "passable_smart_chores_engine";
 
 const LitElement = Object.getPrototypeOf(
@@ -2531,8 +2531,14 @@ class PassableChoresCard extends LitElement {
 
         ${this._canViewAdminControls()
           ? html`
-              <button type="button" class="footer-command-link" @click=${() => this._openModal("chores")}>
-                Command Center →
+              <button
+                type="button"
+                class="footer-command-link"
+                @click=${() => this._openModal("chores")}
+                title="Open Chores Command Center"
+                aria-label="Open Chores Command Center"
+              >
+                Manage ›
               </button>
             `
           : ""}
@@ -4857,12 +4863,26 @@ class PassableChoresCard extends LitElement {
         padding-top: 6px;
         border-top: 1px solid color-mix(in srgb, var(--m3-outline-variant) 60%, transparent);
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
         justify-content: space-between;
         gap: 6px;
+        min-width: 0;
       }
-      .footer-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+      .footer-chips {
+        display: flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 5px;
+        min-width: 0;
+        flex: 1;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .footer-chips::-webkit-scrollbar {
+        display: none;
+      }
       .footer-chip {
         display: inline-flex;
         align-items: center;
@@ -4876,12 +4896,21 @@ class PassableChoresCard extends LitElement {
         font-family: inherit;
         font-size: 12px;
         font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
         cursor: pointer;
         transition: border-radius var(--m3-spatial-fast), transform var(--m3-spatial-fast);
       }
       .footer-chip:active { border-radius: var(--m3-radius-sm); transform: scale(0.95); }
       .footer-chip.sky { background: color-mix(in srgb, var(--m3-info) 15%, transparent); border-color: color-mix(in srgb, var(--m3-info) 35%, transparent); color: var(--m3-info); }
       .footer-chip.amber { background: color-mix(in srgb, var(--m3-warn) 15%, transparent); border-color: color-mix(in srgb, var(--m3-warn) 38%, transparent); color: var(--m3-warn); }
+      .footer-command-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
       .footer-command-link, .inline-link-btn {
         background: none;
         border: none;
